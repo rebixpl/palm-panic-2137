@@ -192,6 +192,7 @@ struct Game : Settings {
     int lap()const{return min(laps,1+int(s/road.length));}
     void say(int i,bool force=false);
     void note(string str){notice=std::move(str);toast=1.45f;}
+    bool finale()const{return mode==Results&&map==11&&dub>=15;}
     int dub=-1,dubEnd=-1;
     void playChapterLines(int end){
         dubEnd=end;

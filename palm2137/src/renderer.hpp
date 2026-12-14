@@ -147,7 +147,7 @@ struct Renderer {
             w=target.width;h=target.height;scene=tex(w,h,HDR);depth=tex(w,h,Depth,samples);
             ms=samples>1?tex(w,h,HDR,samples):nil;glow=tex(max(1,w/5),max(1,h/5),HDR);
         }
-        int idMap=g.mode==Garage?-1:g.map;
+        int idMap=g.mode==Garage?-1:g.finale()?9:g.map;
         if(map!=idMap||heist!=g.chase()){map=idMap;heist=g.chase();Mesh env;env.scenery(g,map);upload(World,env);}
         view.compose(g);ui.draw(g,w,h);
         auto vp=mul(perspective(float(w)/h,view.lens,g.flyover()||map==9?1750.f:720.f),look(view.eye,view.aim));

@@ -5,7 +5,8 @@
 <key>CFBundleIdentifier</key><string>pl.assgame.palm2137</string>
 <key>CFBundleName</key><string>Palm Panic 2137</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleIconFile</key><string>PalmPanic.icns</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>

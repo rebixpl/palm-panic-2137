@@ -88,4 +88,6 @@ inline constexpr Speech chapterLines[] = {
     {"JAN PAWEŁ II", "Cisza! Wreszcie. Teraz ty jesteś papieżem. Poprowadzisz też cukiernię?", 4.93f},
     {"TY   /   NOWY PAPIEŻ", "Jeszcze jak! Tylko czemu na fakturze jest napisane Ecstasy?", 4.04f},
     {"JANEK", "Bo te kremówki to ecstasy. A ja przez pół miasta wiozłem je w torbie termicznej.", 5.01f},
+    {"ASTRA 7", "Kurs zakończony. Wadowice - Vice City. Czas przejazdu, 111 lat.", 5.76f},
+    {"JANEK", "Poczekaj. Ty przez cały ten czas miałeś włączony taksometr?!", 3.93f},
 };

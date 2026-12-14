@@ -271,7 +271,11 @@ void Game::tick(float dt){
         if(page==Home&&(held[38]||held[37]))orbit+=(held[37]-held[38])*dt;
         return;
     }
-    if(mode==Results&&astra())playChapterLines(dubEnd);
+    if(mode==Results&&astra()){
+        if(!finale())sceneTime=0;
+        playChapterLines(16);
+        if(finale())sceneTime+=dt;
+    }
     if(mode!=Race)return;
     if(astra()){chapterTick(dt);return;}
     if(walking()){walk(dt);return;}

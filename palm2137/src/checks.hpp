@@ -110,7 +110,14 @@ static void flightTest(Renderer& r){
         if(j==2)r.capture(g,"bakery");
         g.key(14);if(j<2)g.key(49);
     }
-    for(int i=0;i<4800;i++)g.tick(dt);
+    bool cab=false,receipt=false;
+    for(int i=0;i<5300;i++){
+        g.tick(dt);
+        if(!g.finale())continue;
+        if(!cab&&g.sceneTime>2){r.capture(g,"lastRide");cab=true;}
+        if(!receipt&&g.sceneTime>14){r.capture(g,"ending");receipt=true;}
+    }
+    assert(cab&&receipt);
     int expected=1;
     for(int sound:g.audio)if(sound>=chapterAudio){assert(sound==chapterAudio+expected);expected++;}
     assert(expected==int(size(chapterLines))&&!g.radio);

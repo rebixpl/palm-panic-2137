@@ -98,10 +98,22 @@ void UI::chapter(const Game& g){
     constexpr int ink=0x091426;
     bool flight=g.map==9,lab=g.map==10;
     if(g.mode==Results){
-        panel(55,145,550,274,ink,.96);bold(84,173,21,gold,"WADOWICE 2137   /   EPILOG");
-        bold(82,211,45,white,"Habemus biznes!",494);
-        text(85,282,22,mint,"3 piece   /   "+to_string(g.coins)+" monet   /   Vice City");
-        bold(85,351,22,white,"ENTER    GARAŻ");return;
+        float t=g.finale()?g.sceneTime:0;
+        panel(0,0,1440,64,ink);panel(0,766,1440,48,ink);
+        bold(48,20,19,mint,g.finale()?"VICE CITY    /    21:37":"WADOWICE    /    OSTATNIA DOSTAWA");
+        bold(1180,20,18,white,t<9.8f?"ENTER    POMIŃ":"ENTER    GARAŻ");
+        if(t>=9.8f){
+            float x=72-730*(1-smooth((t-9.8f)/.65f));
+            panel(x,168,594,410,ink,.94);panel(x,168,7,410,pink);
+            bold(x+36,201,21,mint,"PALM PANIC 2137    /    EPILOG");
+            bold(x+33,241,51,white,"Ostatni kurs",511);
+            text(x+36,327,22,white,"Wadowice  >  Vice City     /     111 lat");
+            text(x+36,368,22,white,"Utarg z cukierni                            "+to_string(g.coins)+" monet",510);
+            panel(x+36,423,513,2,mint,.55);
+            bold(x+36,446,26,gold,"DO ZAPŁATY     2 137 000 monet",510);
+            bold(x+36,517,20,mint,"KONIEC    /    Dzięki za grę!");
+        }
+        return;
     }
     string goal=flight?"E    Ukradnij samolot przy drzwiach":lab?"E    Podłącz się do superkomputera":"E    Zdejmij pieczęć   "+to_string(g.progress)+" / 3";
     string controls="WASD  Ruch   Spacja  Bieg   Mysz / J L  Kamera";
@@ -262,6 +274,26 @@ void Scene::chapter(const Game& g){
         list.push_back({Torus,mul(trans(p),mul(turn(PiF/2,V{1,0,0}),scale(V{r,1,r})))});
     };
     float t=g.sceneTime;
+    if(g.finale()){
+        // Track the cab down the seafront, then crane up for the final fare.
+        float travel=16*min(t,9.f)+4*(1-expf(-4*max(0.f,t-9.f)));
+        V cab={34,2.29f,-521-travel};
+        list.push_back({Shade,trans(cab)});
+        car(Taxi,0xffdc39,trans(cab),travel,0,0);
+        for(int i=-1;i<=1;i++){
+            V cake=cab+V{i*.44f,1.69f,.51f};
+            block(cake,V{.42,.34,.44},0xbd7327);
+            block(cake+up*.18f,V{.43,.04,.45},ivory);
+            block(cake,V{.43,.17,.45},0xffd770);
+        }
+        float arc=smooth(t/9.f),lift=smooth((t-9)/4);
+        float angle=-.78f-3.22f*arc;
+        float radius=6.5f+lift*2.1f;
+        eye=cab+V{radius*sinf(angle),1.32f+arc*.95f,radius*cosf(angle)};
+        aim=cab+V{-cosf(angle)*lift*3.35f,1.14f,sinf(angle)*lift*3.35f};lens=48+lift*5;
+        if(t<1.6f)for(int i=0;i<5;i++)ring(V{34,4,-519+i*.5f},3.6f+i*.12f);
+        return;
+    }
     V player=g.foot+up*(g.map==9?2.06f:1.04f);
     if(g.map==9){
         if(g.phase==3){
