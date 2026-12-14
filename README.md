@@ -15,7 +15,7 @@ W białej Corolli Janka ktoś zostawił słońce. Odwieź je przez port, lotnisk
 
 Rozpakuj całe archiwum. Gra działa offline. Przy pierwszym uruchomieniu system może wyświetlić ostrzeżenie. Wersja Windows nie ma podpisu wydawcy, a aplikacja na Maca ma podpis lokalny bez notaryzacji Apple.
 
-> Zrzuty i GIF pochodzą z bieżącego buildu na macOS z Metal. Paczki z [ostatniego wydania](https://github.com/rebixpl/palm-panic-2137/releases/latest) mogą zawierać wcześniejszą wersję gry.
+> Wszystkie ujęcia pochodzą z wersji macOS (Metal). [Wydanie 1.2.0 i nagrania w 720p](https://github.com/rebixpl/palm-panic-2137/releases/tag/v1.2.0)
 
 ## Z garażu w miasto
 
@@ -29,11 +29,21 @@ Wybierz Volvo V70, taksówkę Janka, Chili GT albo Hot Dog Busa. W Porcie Laguna
 | **Na piechotę · pod światłami klubu** | **Lot 2137 · nad dachami Vice City** |
 | [![Parkiet i oświetlona scena pod palmami](docs/klub.jpg)](docs/klub.jpg) | [![Samolot pasażerski zbliża się do bramki nad miastem](docs/lot.jpg)](docs/lot.jpg) |
 
+### Lot 2137 · dwie kamery
+
+Najpierw widać całe miasto za skrzydłami. Po zmianie kamery śledź kolejny pierścień przez przednią szybę. W grze przełączasz widok klawiszem **C**.
+
+[![Lot nad Vice City z kamery za samolotem i z kokpitu](docs/lot-2137.gif)](https://github.com/rebixpl/palm-panic-2137/releases/download/v1.2.0/lot-2137.mp4)
+
+[Obejrzyj lot w 720p · MP4](https://github.com/rebixpl/palm-panic-2137/releases/download/v1.2.0/lot-2137.mp4)
+
 ## Pierwszy kurs
 
 W garażu wybierz auto klawiszami **A / D**. Naciśnij **Enter**, żeby otworzyć odprawę, i jeszcze raz **Enter**, żeby ruszyć. Wolisz od razu nocny wyścig? Wciśnij **Tab**, wybierz szybki wyścig i otwórz mapy klawiszem **G**. Szukaj **Neonowej Mili**.
 
-![Cztery sekundy z nocnego wyścigu na Neonowej Mili](docs/neonowa-mila.gif)
+[![Przejazd pod neonowymi bramami i odbicia na mokrej jezdni](docs/neonowa-mila.gif)](https://github.com/rebixpl/palm-panic-2137/releases/download/v1.2.0/neonowa-mila.mp4)
+
+[Obejrzyj przejazd w 720p · MP4](https://github.com/rebixpl/palm-panic-2137/releases/download/v1.2.0/neonowa-mila.mp4)
 
 | Klawisze | Działanie |
 | --- | --- |
