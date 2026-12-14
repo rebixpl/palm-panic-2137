@@ -16,19 +16,8 @@ void ring(Mesh& m,V p,float r,float w,int c,int k=0,int n=24){
 }
 Mesh extraProp(Model id){
     Mesh m;
-    if(id==Jump){
-        auto at=[](float x,float u){return V{x,rampY(u),rampLength*(.5f-u)};};
-        for(int i=0;i<20;i++){
-            float a=i*.05f,b=a+.05f;
-            m.quad(at(-2,a),at(2,a),at(2,b),at(-2,b),i%4?0xbb2049:0xe83168);
-            for(float q:{-2.f,2.f}){
-                m.quad(at(q,a),at(q,b),at(q,b)*V{1,0,1},at(q,a)*V{1,0,1},ink);
-                m.pole(at(q,a),at(q,b),.046,gold,2);
-            }
-        }
-        m.box(V{0,rampHeight*.5f,-5},V{4,rampHeight,.05},ink);
-        for(float u:{.14f,.38f,.62f,.86f})for(float q:{-1.f,1.f})
-            m.quad(at(q*1.6f,u-.04f)+up*.03f,at(0,u+.04f)+up*.03f,at(0,u+.09f)+up*.03f,at(q*1.6f,u+.01f)+up*.03f,0xffdd52,2);
+    if(id==Needle){
+        m.tri(V{-.0026,0,0},V{.0026,0,0},V{0,.073,0},0xff3820,2);
     }else if(id==Roll){
         m.pole(V{0,0,-.7},V{0,0,.7},.68,0xfff7df,0,28);
         for(float d:{-.7f,.7f}){

@@ -302,21 +302,22 @@ def export(col):
         f.write(struct.pack('<II',*[len(data)//32 for data in output]))
         for data in output:f.write(data)
     print(col.name, sum(map(len,output))//96,'triangles')
-for i,name in enumerate(['wagon','corolla','chili','bus','wheel']):
-    collection=bpy.data.collections.new(name);scene.collection.children.link(collection)
-    if i==4:wheel()
-    else:vehicle(i)
-    bpy.context.view_layer.update();export(collection)
-    for obj in collection.objects: obj.location.x+=(i-2)*3.2
-rig=bpy.data.collections.new("Assembled wheels");scene.collection.children.link(rig)
-for i,x in enumerate((.912,.857,.984,.984)):
-    for side in (-1,1):
-        for y in (-1.424,1.424):
-            wheelset=bpy.data.objects.new('Wheel assembly',None)
-            wheelset.instance_type='COLLECTION'
-            wheelset.instance_collection=bpy.data.collections['wheel']
-            wheelset.location=((i-4)*3.2+x*side,y,.397)
-            rig.objects.link(wheelset)
-scene.render.engine='CYCLES'
-bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'art','PalmGarage.blend'),compress=True)
+if __name__ == "__main__":
+    for i,name in enumerate(['wagon','corolla','chili','bus','wheel']):
+        collection=bpy.data.collections.new(name);scene.collection.children.link(collection)
+        if i==4:wheel()
+        else:vehicle(i)
+        bpy.context.view_layer.update();export(collection)
+        for obj in collection.objects: obj.location.x+=(i-2)*3.2
+    rig=bpy.data.collections.new("Assembled wheels");scene.collection.children.link(rig)
+    for i,x in enumerate((.912,.857,.984,.984)):
+        for side in (-1,1):
+            for y in (-1.424,1.424):
+                wheelset=bpy.data.objects.new('Wheel assembly',None)
+                wheelset.instance_type='COLLECTION'
+                wheelset.instance_collection=bpy.data.collections['wheel']
+                wheelset.location=((i-4)*3.2+x*side,y,.397)
+                rig.objects.link(wheelset)
+    scene.render.engine='CYCLES'
+    bpy.context.preferences.filepaths.save_version=0
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'art','PalmGarage.blend'),compress=True)

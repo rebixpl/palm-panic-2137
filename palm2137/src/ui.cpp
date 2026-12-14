@@ -158,8 +158,13 @@ void UI::draw(const Game& g,int width,int height){
         panel(clockX,clockY,322,62,ink,.91);center(clockX+161,clockY+10,35,cream,timer(g.time),235);
         float fraction=clamp(g.s/(g.laps*g.road.length),0.f,1.f);
         panel(clockX,clockY+59,322,5,slate);panel(clockX,clockY+59,322*fraction,5,sea);
-        panel(1198,76,200,209,ink,.68);
-        mapView(g.road,V2{1297,175},151,cream,true);
+        if(g.inside()){
+            panel(1238,414,163,162,ink,.71);
+            mapView(g.road,V2{1319,495},121,cream,true);
+        }else{
+            panel(1198,76,200,209,ink,.68);
+            mapView(g.road,V2{1297,175},151,cream,true);
+        }
         if(g.job>=0){
             int y=g.chase()?172:130;
             panel(37,y,318,82,ink,.91);
@@ -185,15 +190,24 @@ void UI::draw(const Game& g,int width,int height){
             if(g.job==0){panel(37,218,318,43,ink,.94);center(196,228,19,lemon,g.notice,292);}
             else {float y=g.chase()?35:123;panel(491,y,448,48,ink,.9,10);center(720,y+8,25,lemon,g.notice,420);}
         }
-        panel(1114,655,286,114,ink,.94);
-        bold(1139,654,76,cream,to_string(int(g.v*3.6f)));text(1315,704,19,sea,"km/h");
-        for(int i=0;i<24;i++)panel(1132+10.3f*i,745,8,11,g.v>i*3.2f?(g.boost?lemon:sea):slate,1,3);
+        if(g.inside()){
+            panel(1201,679,200,83,ink,.91);
+            panel(1213,694,43,51,sea);
+            center(1235,703,28,ink,to_string(g.gear),38);
+            bold(1268,686,41,cream,to_string(int(g.v*3.6f)),105);
+            text(1272,732,15,sea,"km/h");
+            panel(1211,753,176*min(g.rpm/7300.f,1.f),4,g.shift?lemon:sea);
+        }else{
+            panel(1114,655,286,114,ink,.94);
+            bold(1139,654,76,cream,to_string(int(g.v*3.6f)));text(1315,704,19,sea,"km/h");
+            for(int i=0;i<24;i++)panel(1132+10.3f*i,745,8,11,g.v>i*3.2f?(g.boost?lemon:sea):slate,1,3);
+        }
         panel(38,656,279,113,ink,.94);
         if(g.item)bold(60,672,23,lemon,string("E    ")+powers[g.item],235);
         else text(60,674,19,muted,g.chase()?"Łup na pokładzie":"?    Zbierz skrzynkę");
         panel(56,710,241,1,muted,.36);
         text(60,725,19,sea,g.chase()?"B    Spójrz w tył":g.horn?"H    Klakson za "+to_string(int(ceil(g.horn)))+" s":"H    Klakson gotowy");
-        if(g.shield)bold(1120,611,22,sea,"OSŁONA    "+to_string(int(ceil(g.shield)))+" s");
+        if(g.shield)bold(g.inside()?1210:1120,611,22,sea,"OSŁONA    "+to_string(int(ceil(g.shield)))+" s");
         if(g.charge){panel(540,611,360,10,ink);panel(540,611,360*g.charge/1.7f,10,g.charge>.42?lemon:sea);}
         if(g.call>0){
             panel(37,150,293,119,ink,.95);
@@ -205,14 +219,14 @@ void UI::draw(const Game& g,int width,int height){
             center(720,206,117,ink,to_string(int(ceil(g.count))),190);
             center(716,199,117,lemon,to_string(int(ceil(g.count))),190);
             panel(342,560,755,54,ink,.94,11);
-            center(720,574,21,cream,"W   GAZ     S   HAMULEC     A D   SKRĘT     SPACJA   POŚLIZG",708);
+            center(720,574,21,cream,"W S   GAZ / HAMULEC    A D   SKRĘT    SPACJA   POŚLIZG    C   KAMERA",708);
         }
         if(g.mode==Paused){
             panel(-900,-900,3400,2900,ink,.8);nav();
             center(720,226,86,cream,"PAUZA",700);
             panel(488,359,454,76,sea,1,13);center(720,379,31,ink,"P    WZNÓW",410);
             center(720,485,25,lemon,"R    OD NOWA      ESC    GARAŻ",800);
-            center(720,554,19,cream,"SPACJA   POŚLIZG      E   BONUS      H   KLAKSON      T   RADIO      B   WIDOK W TYŁ",990);
+            center(720,554,19,cream,"SPACJA   POŚLIZG      E   BONUS      H   KLAKSON      T   RADIO      B   WIDOK W TYŁ      C   KAMERA",1110);
         }
     }else{
         bool brief=g.mode==Brief;
@@ -238,7 +252,7 @@ void UI::draw(const Game& g,int width,int height){
             i=end+1;
         }
         rows.push_back(line);
-        float h=49+26*rows.size(),y=769-h;
+        float h=49+26*rows.size(),y=g.inside()?802-h:769-h;
         panel(337,y,757,h,ink,.96);panel(337,y,4,h,sea);
         bold(362,y+9,16,sea,l.who);
         for(int i=0;i<int(rows.size());i++)text(362,y+34+26*i,20,cream,rows[i],704);

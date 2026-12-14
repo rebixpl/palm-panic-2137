@@ -27,8 +27,8 @@ struct Renderer {
     id<MTLCommandQueue> queue=[device newCommandQueue];
     id<MTLLibrary> lib;
     id<MTLDepthStencilState> write,read;
-    Pipeline solid,shadow,sky,extract,bloom,overlay;
-    Texture atlas,depth,ms,scene,light,glow;
+    Pipeline solid,shadow,sky,extract,bloom,overlay,rearSolid,rearSky;
+    Texture atlas,depth,ms,scene,light,glow,mirror,mirrorDepth;
     GPUModel mesh[Count];
     UI ui;Scene view;
     bool heist=false;
@@ -90,6 +90,9 @@ struct Renderer {
         if(!lib)throw runtime_error(err.localizedDescription.UTF8String);
         solid=pipe(@"worldVert",@"lit",HDR,true,samples,true);
         sky=pipe(@"screen",@"background",HDR,true,samples);
+        rearSolid=pipe(@"worldVert",@"lit",HDR,true,1,true);
+        rearSky=pipe(@"screen",@"background",HDR,true);
+        mirror=tex(512,144,HDR);mirrorDepth=tex(512,144,Depth);
         shadow=pipe(@"depthVert",nil,MTLPixelFormatInvalid,true);
         extract=pipe(@"screen",@"extractGlow",HDR);
         bloom=pipe(@"screen",@"post",Display);
@@ -109,10 +112,11 @@ struct Renderer {
             if(!f)throw runtime_error(path.UTF8String);
             upload(i,m,n[1]);
         }
-        for(int i=Crate;i<Count;i++)upload(i,prop(Model(i)));
+        for(int i=Crate;i<Count;i++)upload(i,prop(Model(i),resource(@"assets").fileSystemRepresentation));
     }
-    void models(Encoder e,int pass){
+    void models(Encoder e,int pass,bool rear=false){
         for(const auto& d:view.list){
+            if((rear||pass==0)&&(d.model>=Dash0||d.model==Needle))continue;
             auto& m=mesh[d.model];
             if((pass==2&&!m.glass)||(pass==0&&(d.model==Shade||d.model==Shard)))continue;
             Instance obj={d.pose,vec(rgb(d.color),float(d.rim))};
@@ -151,7 +155,19 @@ struct Renderer {
         Encoder e=[cb renderCommandEncoderWithDescriptor:pass(nil,light)];
         [e setDepthStencilState:write];[e setRenderPipelineState:shadow];[e setDepthBias:.001 slopeScale:1.55 clamp:0];
         [e setVertexBytes:&f length:sizeof f atIndex:1];models(e,0);[e endEncoding];
+        if(g.inside()){
+            Frame rear=f;
+            rear.vp=mul(perspective(512.f/144,36),look(view.mirrorEye,view.mirrorAim));
+            rear.inv=simd_inverse(rear.vp);rear.eye=vec(view.mirrorEye,g.t);
+            e=[cb renderCommandEncoderWithDescriptor:pass(mirror,mirrorDepth)];
+            [e setFragmentBytes:&rear length:sizeof rear atIndex:1];[e setVertexBytes:&rear length:sizeof rear atIndex:1];
+            [e setRenderPipelineState:rearSky];[e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            [e setDepthStencilState:write];[e setRenderPipelineState:rearSolid];
+            [e setFragmentTexture:light atIndex:0];[e setFragmentTexture:atlas atIndex:1];
+            models(e,1,true);[e setDepthStencilState:read];models(e,2,true);[e endEncoding];
+        }
         e=[cb renderCommandEncoderWithDescriptor:pass(ms?ms:scene,depth,ms?scene:nil)];
+        [e setFragmentTexture:mirror atIndex:1];
         [e setFragmentBytes:&f length:sizeof f atIndex:1];[e setVertexBytes:&f length:sizeof f atIndex:1];
         [e setRenderPipelineState:sky];[e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
         [e setDepthStencilState:write];[e setRenderPipelineState:solid];[e setFragmentTexture:light atIndex:0];

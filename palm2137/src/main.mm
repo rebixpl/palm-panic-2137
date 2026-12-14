@@ -2,28 +2,56 @@
 #include "renderer.hpp"
 #include <cassert>
 #include <memory>
+#include "engine.hpp"
 
 struct Sound {
     AVAudioPlayer* clips[100]={};
+    AVAudioEngine* motorEngine=nil;
+    AVAudioSourceNode* motorSource=nil;
+    shared_ptr<EngineControls> controls=make_shared<EngineControls>();
+    void startMotor(){
+        auto signal=controls;
+        auto synth=make_shared<EngineSynth>();
+        motorEngine=[AVAudioEngine new];
+        AVAudioFormat* format=[[AVAudioFormat alloc] initStandardFormatWithSampleRate:EngineSynth::sampleRate channels:1];
+        motorSource=[[AVAudioSourceNode alloc] initWithFormat:format renderBlock:
+            ^OSStatus(BOOL*,const AudioTimeStamp*,AVAudioFrameCount frames,AudioBufferList* data){
+                synth->render(*signal,(float*)data->mBuffers[0].mData,frames);
+                return noErr;
+            }];
+        [motorEngine attachNode:motorSource];
+        NSError* error=nil;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 270000
+        if(@available(macOS 27.0,*)){
+            if(![motorEngine connect:motorSource to:motorEngine.mainMixerNode format:format error:&error]){
+                NSLog(@"Silnik audio: %@",error);return;
+            }
+        }else
+#endif
+        { [motorEngine connect:motorSource to:motorEngine.mainMixerNode format:format]; }
+        if(![motorEngine startAndReturnError:&error])NSLog(@"Silnik audio: %@",error);
+    }
+    ~Sound(){[motorEngine stop];}
     int loop=-1,speaker=-1;bool paused=false;
     void load(int i,NSString* name,bool repeat=false){
         auto path=resource([NSString stringWithFormat:@"audio/%@.mp3",name]);
         NSError* error=nil;
         auto a=[[AVAudioPlayer alloc] initWithContentsOfURL:[NSURL fileURLWithPath:path] error:&error];
         if(!a)throw runtime_error(path.UTF8String);
-        a.numberOfLoops=repeat?-1:0;a.enableRate=(i==90);[a prepareToPlay];clips[i]=a;
+        a.numberOfLoops=repeat?-1:0;[a prepareToPlay];clips[i]=a;
     }
     Sound(){
         for(int i=0;i<int(size(speech));i++)load(i,[NSString stringWithFormat:@"%d",i]);
         NSArray* names=@[@"loot",@"goose",@"turbo",@"bonk",@"beep",@"jet",@"win",@"radio"];
         for(int j=0;j<8;j++)load(Loot+j,names[j]);
         load(Reactor,@"reactor");load(Boom,@"boom");load(Alarm,@"alarm");
-        load(90,@"motor",true);load(91,@"slide",true);load(92,@"sunset",true);load(93,@"night",true);
+        startMotor();load(91,@"slide",true);load(92,@"sunset",true);load(93,@"night",true);
     }
     void update(Game& g,bool active){
         int next=g.mode!=Garage&&g.map==2?93:92;
         bool off=g.mute||!active;
         if(next!=loop){if(loop>=0)[clips[loop] pause];loop=next;}
+        controls->set(g,!off,g.radio>0);
         if(off||g.mode==Paused){
             if(!paused){for(auto p:clips)[p pause];paused=true;}
             g.audio.clear();return;
@@ -44,23 +72,21 @@ struct Sound {
         if(g.station==2)[clips[loop] pause];
         else if(!clips[loop].playing)[clips[loop] play];
         clips[loop].volume=talking?.108f:.305f;
-        bool drive=g.mode==Race;
-        auto engine=clips[90];engine.rate=clamp(.65f+g.v*.014f+fmodf(g.v,14.f)*.018f,.6f,1.98f);
-        engine.volume=talking?.16f:.32f;clips[91].volume=.19;
-        for(int j=90;j<=91;j++){
-            if(drive&&(j==90||g.charge>0)){if(!clips[j].playing)[clips[j] play];}
-            else if(clips[j].playing)[clips[j] pause];
-        }
+        clips[91].volume=talking?.077f:.143f;
+        if(g.mode==Race&&g.charge>0){if(!clips[91].playing)[clips[91] play];}
+        else if(clips[91].playing)[clips[91] pause];
     }
 };
 static void profile(Game& g,bool save){
     NSUserDefaults* prefs=NSUserDefaults.standardUserDefaults;
     if(save){
         [prefs setObject:[NSData dataWithBytes:&g.profile length:sizeof(Profile)] forKey:@"profile1"];
+        [prefs setBool:g.cockpit forKey:@"cockpitView"];
         Settings prefs2=g;
         [prefs setObject:[NSData dataWithBytes:&prefs2 length:sizeof prefs2] forKey:@"preferences2"];
         g.dirty=false;
     }else{
+        g.cockpit=[prefs boolForKey:@"cockpitView"];
         NSData* config=[prefs dataForKey:@"preferences2"];
         if(config.length==sizeof(Settings)){
             Settings opt;[config getBytes:&opt length:sizeof opt];
@@ -74,6 +100,39 @@ static void profile(Game& g,bool save){
         }
     }
 }
+static void roadAudioTests(){
+    constexpr float dt=1.f/120;
+    for(int car=0;car<4;car++){
+        Game g;g.profile.car=car;g.start(false);g.count=0;g.v=50;g.held[2]=true;
+        V right=g.road.at(g.s).right;
+        auto angle=[&](){
+            auto a=g.road.at(g.s);
+            return asinf(dot3(a.right*sinf(g.yaw)+cross3(up,a.right)*cosf(g.yaw),right));
+        };
+        for(int i=0;i<12;i++)g.drive(dt);
+        float start=angle();g.held[2]=false;
+        for(int i=0;i<25;i++)g.drive(dt);
+        assert(start>.01f&&start<.035f&&abs(angle()-start)<.004f);
+        g.start(false);g.count=0;g.mode=Race;
+        EngineControls controls;EngineSynth synth;
+        float pcm[400],peak=0;double energy=0;int pulses=0;
+        for(int i=0;i<600;i++){
+            g.v=min(65.f,i*.15f);g.flying=i>=490&&i<540;
+            g.landing=i>=540?max(0.f,1-(i-540)*.035f):0;
+            g.drivetrain(dt,i<450,false);
+            if(g.flying||g.landing)assert(!g.exhaustPulse());
+            if(g.exhaustPulse())pulses++;
+            controls.set(g,true,false);synth.render(controls,pcm,400);
+            for(float x:pcm){assert(isfinite(x));peak=max(peak,abs(x));energy+=x*x;}
+        }
+        printf("Motor %d peak %.3f RMS %.3f\n",car,peak,sqrt(energy/240000));
+        assert(pulses&&g.gear==6&&energy>1&&peak<.55f);
+        controls.set(g,false,false);
+        for(int i=0;i<20;i++)synth.render(controls,pcm,400);
+        assert(pcm[399]==0);
+    }
+}
+
 #include "checks.hpp"
 static int play(Renderer& renderer,Sound& sound){
     Game g;profile(g,false);g.rng.seed(random_device{}());
@@ -144,7 +203,7 @@ int main(int argc,char** argv){
         try{
             [NSApplication sharedApplication];
             Renderer r;Sound audio;
-            if(argc>1&&string(argv[1])=="--test"){tests(r);return 0;}
+            if(argc>1&&string(argv[1])=="--test"){setvbuf(stdout,nullptr,_IONBF,0);roadAudioTests();tests(r);return 0;}
             return play(r,audio);
         }catch(const exception& e){
             fprintf(stderr,"Palm Panic: %s\n",e.what());return 1;

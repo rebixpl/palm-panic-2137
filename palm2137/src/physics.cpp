@@ -7,46 +7,81 @@ static float heading(const Station& a,const Station& b){
 
 // The mesh and contact surface use the same cubic. Free flight uses world Y.
 static bool vertical(const Track& road,float oldS,float s,float lane,float speed,float dt,
-                     float& ramp,float& air,float& vz,float& pitch){
+                     float& ramp,float& rampLane,float& air,float& vz,float& pitch){
     float before=road.at(oldS).p.y,after=road.at(s).p.y;
     if(ramp<0&&air<=0)for(auto& gate:road.gates)if(gate.kind==Ramp){
         float entry=gate.s-rampLength*.5f+floorf(s/road.length)*road.length;
-        if(oldS<=entry&&s>entry&&abs(gate.x-lane)<2.06f){ramp=entry;break;}
+        if(oldS<=entry&&s>entry&&abs(gate.x-lane)<rampWidth-.18f){ramp=entry;rampLane=gate.x;break;}
     }
     float target=0;
     if(ramp>=0){
         float u=clamp((s-ramp)/rampLength,0.f,1.f);
+        float forward=max(0.f,(s-oldS)/dt);
         air=rampY(u);target=atanf(rampSlope(u));
-        vz=rampSlope(u)*speed+(after-before)/dt;
-        if(u>=1)ramp=-1;
+        vz=rampSlope(u)*forward+(after-before)/dt;
+        if(u>=1||abs(lane-rampLane)>rampWidth||s<ramp)ramp=-1;
     }else if(air>0){
-        air+=before-after+(vz-11*dt)*dt;vz-=22*dt;
-        target=clamp(atan2f(vz-(after-before)/dt,max(speed,18.f)),-.19f,.22f)*smooth(air/.97f);
-        if(air<=0){air=vz=0;return true;}
+        air+=(before-after)+(vz-10*dt)*dt;vz-=20*dt;
+        target=clamp(atan2f(vz-(after-before)/dt,max(speed,18.f)),-.136f,.16f)*smooth(air/1.26f);
+        if(air<=0){air=vz=0;pitch*=.77f;return true;}
     }
     pitch+=(target-pitch)*min(1.f,dt*(ramp>=0?36:20));
     return false;
+}
+void Game::drivetrain(float dt,bool gas,bool brake){
+    // Shift hysteresis prevents repeated gear changes near a speed threshold.
+    constexpr float limits[]={0,14,24,36,49,63,82};
+    constexpr float redline[]={5900,6100,7300,4550};
+    pop=max(0.f,pop-dt);
+    bool lifted=!gas&&load>.68f;
+    bool upshift=false;
+    shift=max(0.f,shift-dt);
+    if(!flying&&shift<=0){
+        int was=gear;
+        if(gear<6&&v>limits[gear])gear++;
+        else if(gear>1&&v<limits[gear-1]*.77f)gear--;
+        upshift=gear>was&&gas;
+        if(gear!=was)shift=.18f;
+    }
+    if(flying||ramp>=0||landing>0)pop=0;
+    else if(!pop&&v>19&&rpm>redline[profile.car]*.72f&&(lifted||upshift))pop=.48f;
+    float throttle=gas&&!brake?(boost>0?1.f:.84f):.07f;
+    load=approach(load,shift>.09f?.08f:throttle,dt*6.4f);
+    float rev=clamp(v/limits[gear]+load*.045f,0.f,1.f);
+    if(flying&&gas)rev=min(1.f,rev+.09f);
+    rpm=approach(rpm,850+(redline[profile.car]-850)*rev,dt*(shift?13800:8500));
 }
 void Game::drive(float dt){
     auto &spec=cars[profile.car];auto a=road.at(s);
     bool gas=held[13]||held[126],brake=held[1]||held[125];
     float steer=float(held[2]||held[124])-float(held[0]||held[123]);
-    input=approach(input,steer,dt*(steer*input<=0?12.f:5.7f));
+    // Short taps give small corrections. Countersteering clears the old
+    // direction first, independently of the speed at which lock builds.
+    float fast=smooth((v-17)/43);
+    float wind=(5.65f-.95f*fast)*(.8f+.2f*sensitivity);
+    float response=steer==0?16.f:steer*input<0?24.f:wind;
+    input=approach(input,steer,dt*response);
     bool drifting=held[49]&&v>19&&abs(input)>.21f&&air<=0;
     if(drifting)charge=min(1.7f,charge+dt);
     else if(charge>0){
-        if(charge>.42f){boost=max(boost,charge*.93f);note("POŚLIZG   +   NITRO");sound(Turbo);chatter({10,32,33});}
+        if(charge>.42f){boost=max(boost,charge*.93f);note("POŚLIZG   +   NITRO");if(ramp<0&&!flying)sound(Turbo);chatter({10,32,33});}
         charge=0;
     }
     float top=spec.top+(boost>0?17:0);
     float acc=brake?-39.f:gas?spec.accel:-7.f;
     if(boost>0&&!brake)acc+=31;
     v=clamp(v+dt*(v>top&&!brake?-26.f:acc),0.f,max(v,top));
-    float rate=input*(.61f+.39f*abs(input))*spec.turn*(.83f+.17f*sensitivity);
-    rate*=min(1.f,v/11)*(1.26f-.22f*smooth((v-20)/44))*(drifting?1.27f:1.f);
-    if(flying)rate*=.31f;
-    yaw+=rate*dt;
-    skid=approach(skid,drifting?rate*.145f:0,dt*(drifting?.96f:spec.grip*.44f));
+    drivetrain(dt,gas,brake);
+    float amount=abs(input);
+    float rate=input*(.54f+.46f*amount)*spec.turn*(.90f+.1f*sensitivity);
+    rate*=min(1.f,v/10)*(1.36f-.23f*fast)*(drifting?1.31f:1.f);
+    if(flying)rate*=.22f;
+    if(steer*input<=0)rate*=.20f;
+    steerRate=approach(steerRate,rate,dt*(steer*steerRate<=0?44.f:15.f));
+    // Keep velocity continuous as the body rotates into and out of a drift.
+    float previous=skid;
+    skid=approach(skid,drifting?steerRate*.13f:0,dt*(drifting?.86f:spec.grip*.24f));
+    yaw+=steerRate*dt+skid-previous;
     float oldS=s;
     slip=v*sinf(yaw-skid)+push;push*=expf(-6*dt);
     float advance=v*cosf(yaw-skid)*dt;
@@ -63,24 +98,27 @@ void Game::drive(float dt){
         float side=copysignf(1.f,x);x=wall*side;
         if(side*sinf(yaw)>0){
             float impact=abs(slip);
-            v*=max(.35f,cosf(yaw));yaw=0;skid=push=0;
+            v*=max(.57f,cosf(yaw));yaw=0;skid=0;steerRate=0;
+            push=-side*min(3.2f,.76f+impact*.17f);
             if(impact>3&&!hit&&!shield){
-                v*=.78f;hit=.58f;shake=.16f;burst(0xffaf35,18);sound(Crash);chatter({8,20,21,22});
+                v*=1-clamp(impact*.014f,.12f,.25f);hit=.58f;shake=.12f;burst(0xffaf35,18);sound(Crash);chatter({8,20,21,22});
             }
-            if(!shield)v=max(0.f,v-39*dt);
+            if(!shield)v=max(0.f,v-37.f*dt);
         }
     }
-    bool landed=vertical(road,oldS,s,x,v,dt,ramp,air,vz,pitch);
+    landing=max(0.f,landing-dt*3.8f);
+    float descent=max(0.f,-vz+b.dir.y*v);
+    bool landed=vertical(road,oldS,s,x,v,dt,ramp,rampLane,air,vz,pitch);
     if(landed){
-        spring=-1.85f;landings++;burst(0xffdc83,10);
+        landing=clamp(descent*.071f,.17f,1.f);
+        spring=-1.48f*landing;landings++;burst(0xffdc83,8);
         if(job==1)credit();
-        chatter({23,24,25});
+        if(landings==1||landings%4==0)chatter({23,24,25});
     }
-    if(!flying&&ramp<0&&air>0){sound(Turbo);note("LOT BEZ REZERWACJI");}
     flying=ramp<0&&air>0;
     spring-=dt*(240*suspension+19*spring);suspension+=spring*dt;
-    cameraY+=(air*.49f-cameraY)*min(1.f,dt*6.2f);
-    cameraYaw+=remainderf(yaw-cameraYaw,tau)*min(1.f,dt*9.f);
+    cameraY+=(air*.41f-cameraY)*min(1.f,dt*5.4f);
+    cameraYaw+=remainderf(yaw-.68f*skid-cameraYaw,tau)*min(1.f,dt*10.6f);
     if(boost||drifting)burst(boost?0x4ffbff:charge>.42?0xffab25:0x9dfaff,1);
 }
 void Game::rivals(float dt){
@@ -108,7 +146,7 @@ void Game::rivals(float dt){
         float target=(level==0?47.8f:level==1?53.7f:59.f)+max(0.f,cars[profile.car].top-56)*.45f-i*1.04f+b.rubber-min(14.f,bend*268);
         b.v=approach(b.v,b.stun?12.f:target,(b.stun?46.f:b.v>target?27.f:17.f+i)*dt);
         float was=b.s;b.s+=b.v*dt/clamp(1-road.at(b.s).bend*b.x,.84f,1.17f);
-        vertical(road,was,b.s,b.x,b.v,dt,b.ramp,b.air,b.vz,b.pitch);
+        vertical(road,was,b.s,b.x,b.v,dt,b.ramp,b.rampLane,b.air,b.vz,b.pitch);
     }
     collide();
 }

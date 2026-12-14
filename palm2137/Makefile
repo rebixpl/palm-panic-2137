@@ -22,3 +22,11 @@ models:
 inspect:
 	mkdir -p build
 	"$(BLENDER)" -b art/PalmGarage.blend --python-exit-code 1 --python art/inspect.py
+
+.PHONY: scenery inspect-scenery
+scenery:
+	mkdir -p build
+	"$(BLENDER)" -b --factory-startup --python-exit-code 1 --python art/scenery.py
+inspect-scenery:
+	mkdir -p build
+	"$(BLENDER)" -b art/PalmCity.blend --python-exit-code 1 --python art/inspect_city.py

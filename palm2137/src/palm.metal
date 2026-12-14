@@ -3,7 +3,7 @@ using namespace metal;
 struct Frame {float4x4 vp,light,inv;float4 eye,sun,info;};
 struct Instance {float4x4 model;float4 paint;};
 struct Vertex {packed_float3 p,n;uint col,k;};
-struct Out {float4 pos[[position]];float3 w,n,color;uint k [[flat]];};
+struct Out {float4 pos[[position]];float3 w,n,color;uint k [[flat]];float2 mirrorUV;};
 struct Screen {float4 pos[[position]];float2 uv;};
 vertex Screen screen(uint i[[vertex_id]]){
     float2 p=float2(i==2?3:-1,i==1?3:-1);
@@ -17,7 +17,7 @@ vertex Out worldVert(uint i[[vertex_id]],device const Vertex *v[[buffer(0)]],con
     float3 c=float3((a.col>>16)&255,(a.col>>8)&255,a.col&255)/255.;
     if(a.k==1||a.k==10)c=obj.paint.rgb;
     if(a.k==3&&obj.paint.a>0)c=obj.paint.a==1?float3(1,.64,.19):float3(.118,.14,.18);
-    return {f.vp*w,w.xyz,(obj.model*float4(a.n,0)).xyz,c,a.k};
+    return {f.vp*w,w.xyz,(obj.model*float4(a.n,0)).xyz,c,a.k,float2((.56-a.p.x)/.36,(.352-a.p.y)/.102)};
 }
 float hash(float2 p){float3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(float2 p){
@@ -46,7 +46,11 @@ fragment float4 background(Screen in[[stage_in]],constant Frame&f[[buffer(1)]]){
     float4 w=f.inv*float4(in.uv*float2(2,-2)+float2(-1,1),.98,1);
     return float4(sky(normalize(w.xyz/w.w-f.eye.xyz),f),1);
 }
-fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<float> depth[[texture(0)]]){
+fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<float> depth[[texture(0)]],texture2d<float> rear[[texture(1)]]){
+    if(in.k==12){
+        constexpr sampler mir(filter::linear,address::clamp_to_edge);
+        return float4(rear.sample(mir,in.mirrorUV).rgb*float3(.82,.94,1),1);
+    }
     float3 p=in.w,N=normalize(in.n),V=normalize(f.eye.xyz-p),L=f.sun.xyz;
     if(dot(V,N)<0)N=-N;
     float dist=length(f.eye.xyz-p),night=float(f.info.y==2),time=f.eye.w;

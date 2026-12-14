@@ -2,7 +2,17 @@
 
 W białej Corolli Janka ktoś zostawił słońce. Odwieź je przez port, lotnisko i nocne miasto. Kacper oferuje nitro, a Iga potrafi załatwić osiem sekund immunitetu. Tylko nie pytaj, kto zapłaci za postój.
 
-## Uruchomienie
+## Lokalna wersja na macOS
+
+Uruchom przez `make run` w katalogu `palm2137`. Poniższe zmiany są w lokalnym wydaniu na Maca. Wcześniejsze paczki na GitHubie ich nie zawierają.
+
+- Podczas jazdy **C** przełącza widok z kabiny i zza samochodu. Przytrzymaj **B**, żeby spojrzeć do tyłu. W garażu **C** zmienia lakier.
+- Każde auto ma własną deskę, ruchome zegary i kierownicę. Lusterko pokazuje ruch za samochodem.
+- Przy dużej prędkości krótkie naciśnięcie daje łagodniejszy skręt. Wjazd na rampę po łuku i wybicie zależą od toru jazdy oraz prędkości.
+- Dźwięki silnika, powietrza i zawieszenia powstają na żywo. Rozpędź Chili GT i puść gaz na wysokich obrotach, żeby usłyszeć serię strzałów. Z zewnątrz widać też płomień i iskry.
+- `make scenery` odtwarza modele otoczenia i kabin w Blenderze oraz zapisuje `art/PalmCity.blend`. Potem `make inspect-scenery` renderuje podgląd do `build/city-check.png`. Do samej jazdy Blender jest zbędny.
+
+## Wydane paczki
 
 Pobierz [wydanie dla swojego systemu](https://github.com/rebixpl/palm-panic-2137/releases/latest) i rozpakuj cały ZIP. Na Windowsie otwórz **PalmPanic2137.exe**, a na Macu **Palm Panic 2137.app**. Zostaw pliki gry w tym samym folderze. Gra działa offline.
 

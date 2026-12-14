@@ -52,9 +52,9 @@ struct Station {V p,dir,right; float bend;
     M pose(float lane=0,float h=0)const{return basis(right,cross3(right,dir),-dir,p+right*lane+up*h);}
 };
 enum Pickup{Box,Pad,Ramp,Cone,Paper,Stop};
-constexpr float rampLength=10, rampHeight=1.42f;
-inline float rampY(float u){return rampHeight*u*u*(2-u);}
-inline float rampSlope(float u){return rampHeight/rampLength*u*(4-3*u);}
+constexpr float rampLength=14, rampHeight=1.35f, rampWidth=2.65f;
+inline float rampY(float u){return rampHeight*u*u*(1.65f-.65f*u);}
+inline float rampSlope(float u){return rampHeight/rampLength*u*(3.3f-1.95f*u);}
 enum Page {Home,MapPage,Jobs,Options};
 constexpr const char* stations[]={"Fala 21:37","Sama muzyka","Wyłączone"};
 constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie","George Droid"};
@@ -74,7 +74,7 @@ struct Track {
     Station at(float s)const;
     void make(int id);
 };
-struct Bot {float s=0,x=0,v=0,stun=0,lean=0; int car=0,color=0;float rubber=0,push=0,air=0,vz=0,ramp=-1,pitch=0;};
+struct Bot {float s=0,x=0,v=0,stun=0,lean=0; int car=0,color=0;float rubber=0,push=0,air=0,vz=0,ramp=-1,rampLane=0,pitch=0;};
 struct Spark {V p,v;float life;int color;};
 struct Profile {int stage=0,car=0,paint=0,rim=0,map=0;float best[3]{};};
 enum Mode {Garage,Brief,Race,Paused,Results};
@@ -84,9 +84,21 @@ struct Game : Settings {
     bool story=true,dirty=false,exit=false,full=false;
     Page page=Home;
     int cursor=0,job=-1,progress=0,landings=0,contacts=0;
-    float pitch=0,ramp=-1,suspension=0,spring=0,cameraY=0,cameraYaw=0,push=0,skid=0;
+    float pitch=0,ramp=-1,rampLane=0,suspension=0,spring=0,cameraY=0,cameraYaw=0,push=0,skid=0;
     float nextDJ=0;
-    bool flying=false;
+    bool flying=false,cockpit=false;
+    bool inside()const{return cockpit&&(mode==Race||mode==Paused)&&!held[11]&&!(chase()&&count>1.3f);}
+    float rpm=850,load=0,shift=0,landing=0,pop=0,steerRate=0;
+    float exhaustPulse()const{
+        if(flying||ramp>=0||landing>0||pop<.19f)return 0;
+        float age=.48f-pop;
+        auto hit=[&](float t){return age<t?0.f:max(0.f,1-(age-t)*12);};
+        float pulse=hit(0);
+        if(profile.car==2)pulse+=.72f*hit(.102f)+.45f*hit(.191f);
+        return pulse*array<float,4>{.81f,.42f,1.f,.68f}[profile.car];
+    }
+    int gear=1;
+    void drivetrain(float dt,bool gas,bool brake);
     vector<int> playlist;
     array<int,60> played{};
     int serial=1;

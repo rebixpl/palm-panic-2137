@@ -62,7 +62,7 @@ void Game::broadcast(){
 void Game::start(bool brief){
     map=route();page=Home;road.make(map);mode=brief&&(story||job>=0)?Brief:Race;
     s=x=v=time=slip=charge=input=boost=shield=horn=air=vz=hit=yaw=radio=cool=toast=jet=shake=0;
-    pitch=suspension=spring=cameraY=cameraYaw=push=skid=0;ramp=-1;flying=false;
+    pitch=suspension=spring=cameraY=cameraYaw=push=skid=0;ramp=-1;flying=false;rpm=850;gear=1;load=shift=landing=pop=steerRate=0;
     progress=landings=contacts=0;nextDJ=5;support=0;call=0;count=3;previousLap=0;position=6;talk=-1;item=0;
     newBest=won=false; laps=chase()?1:2;
     pursuer=-24;attack=4;warning=blast=lane=blastS=0;phase=strikes=0;hull=3;
@@ -158,6 +158,7 @@ void Game::key(int k){
         dirty=true;sound(Click);return;
     }
     if(mode==Brief){if(ok||k==49){mode=Race;sound(CountdownBeep);}return;}
+    if(k==8&&(mode==Race||mode==Paused)){cockpit=!cockpit;dirty=true;return;}
     if(k==15){
         if(mode==Results&&story&&won){profile.stage=map;dirty=true;}
         start(false);return;

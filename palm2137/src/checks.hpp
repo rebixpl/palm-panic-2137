@@ -26,13 +26,15 @@ static void mechanics(Renderer& r){
     g.job=1;g.start(false);g.count=0;
     for(auto& gate:g.road.gates)if(gate.kind==Ramp){
         g.x=gate.x;g.s=gate.s-rampLength*.5f-.1f;g.v=36;g.yaw=g.input=0;
-        float high=0,last=0;
+        g.audio.clear();float high=0,last=0;
         for(int i=0;i<210;i++){
             g.drive(dt);high=max(high,g.air);
             assert(abs(g.air-last)<.15f&&abs(g.pitch)<.29f&&g.air>=0);last=g.air;
             if(!g.landings&&i==22)r.capture(g,"ramp");
+            if(!g.landings&&i==85){g.cockpit=true;r.capture(g,"cabinJump");g.cockpit=false;}
             if(!g.landings&&i==55)r.capture(g,"jump");
         }
+        assert(find(g.audio.begin(),g.audio.end(),Turbo)==g.audio.end());
         assert(high>rampHeight&&g.air==0);
         if(g.landings==2)break;
     }
@@ -71,7 +73,7 @@ static void mechanics(Renderer& r){
         if(g.hull==1&&g.item)g.key(14);
         g.tick(dt);
         if(i==52)r.capture(g,"bank");
-        if(i==542)r.capture(g,"warning");
+        if(i==542){r.capture(g,"warning");g.cockpit=true;r.capture(g,"cabinBoss");g.cockpit=false;}
         if(i==675)r.capture(g,"pulse");
         if(i==736)r.capture(g,"explosion");
         if(i==1160)r.capture(g,"pursuit");
@@ -83,6 +85,18 @@ static void mechanics(Renderer& r){
 }
 static void tests(Renderer& r){
     mechanics(r);
+    {
+        Game drive;drive.story=false;drive.stats=false;
+        for(int i=0;i<4;i++){
+            drive.profile.car=i;drive.profile.map=i%3;drive.start(false);
+            if(!drive.cockpit)drive.key(8);
+            drive.count=0;drive.s=i==1?21:74;drive.v=37;drive.gear=4;drive.rpm=3750;drive.input=i==2?-.55f:.18f;
+            assert(drive.inside());r.capture(drive,"cabin"+to_string(i));
+            drive.held[11]=true;assert(!drive.inside());drive.held[11]=false;
+            drive.key(8);assert(!drive.inside());r.capture(drive,"city"+to_string(i));
+            if(i==2){drive.pop=.48f;r.capture(drive,"flames");}
+        }
+    }
     Game g;g.stats=false;
     for(int i=0;i<4;i++){g.profile.car=i;r.capture(g,"model"+to_string(i));}
     g.profile.car=0;g.orbit=-1.43;r.capture(g,"wagon-rear");
