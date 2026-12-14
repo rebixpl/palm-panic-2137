@@ -62,6 +62,7 @@ struct Renderer {
     PS solid,sky,extract,bloom,overlay;
     Target light,scene,depth,ms,glow,display,atlas;
     Buffer frame,instance,letters;
+    Target faces[5];
     GPUModel mesh[Count]{};
     Scene view;
     UI ui;
@@ -214,6 +215,26 @@ struct Renderer {
             if(!f)throw runtime_error(path);upload(i++,m,n[1]);
         }
         for(i=Crate;i<Count;i++)upload(i,prop(Model(i)));
+        ComPtr<IWICImagingFactory> factory;
+        check(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory)),"WIC");
+        int slot=0;
+        for(auto file:{L"host.png",L"fox.png",L"mc.png",L"sam.png",L"papa.png"}){
+            ComPtr<IWICBitmapDecoder> decoder;
+            ComPtr<IWICBitmapFrameDecode> source;
+            ComPtr<IWICFormatConverter> rgba;
+            auto path=fs::path("assets")/file;
+            check(factory->CreateDecoderFromFilename(path.c_str(),nullptr,GENERIC_READ,WICDecodeMetadataCacheOnLoad,&decoder),"PNG");
+            check(decoder->GetFrame(0,&source),"Portret");
+            check(factory->CreateFormatConverter(&rgba),"RGBA");
+            check(rgba->Initialize(source.Get(),GUID_WICPixelFormat32bppRGBA,WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom),"RGBA");
+            UINT width,height;
+            check(rgba->GetSize(&width,&height),"Rozmiar");
+            vector<BYTE> pixels(width*height*4);
+            check(rgba->CopyPixels(nullptr,width*4,UINT(pixels.size()),pixels.data()),"Portret");
+            auto& face=faces[slot++];
+            face=target(width,height,Display);
+            ctx->UpdateSubresource(face.texture.Get(),0,nullptr,pixels.data(),width*4,0);
+        }
     }
     void resize(int width,int height){
         if(w==width&&h==height)return;
@@ -257,7 +278,7 @@ struct Renderer {
     }
     void draw(Game& g,int width,int height){
         resize(width,height);
-        int id=g.mode==Garage?-1:g.map;
+        int id=g.mode==Garage?-1:g.finale()?9:g.map;
         if(map!=id||heist!=g.chase()){
             map=id;heist=g.chase();Mesh env;env.scenery(g,id);upload(World,env);
         }
@@ -271,6 +292,7 @@ struct Renderer {
         pass(nullptr,&light,shadowSize,shadowSize);ctx->RSSetState(biased.Get());models(0);
         pass(samples>1?&ms:&scene,&depth,w,h);ctx->RSSetState(raster.Get());fullscreen(sky);
         ctx->PSSetShaderResources(2,1,light.resource.GetAddressOf());
+        for(int i=0;i<5;i++)ctx->PSSetShaderResources(3+i,1,faces[i].resource.GetAddressOf());
         models(1);models(2);
         pass(&glow,nullptr,max(1,w/5),max(1,h/5));
         if(samples>1)ctx->ResolveSubresource(scene.texture.Get(),0,ms.texture.Get(),0,HDR);
@@ -290,8 +312,8 @@ struct Renderer {
         }
         if(swapChain)check(swapChain->Present(g.sync?1:0,0),"Wyświetlanie klatki");
     }
-    void capture(Game& g,string name){
-        draw(g,960,540);
+    void capture(Game& g,string name,int width=960,int height=540){
+        draw(g,width,height);
         D3D11_TEXTURE2D_DESC desc{};display.texture->GetDesc(&desc);
         desc.BindFlags=0;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
         ComPtr<ID3D11Texture2D> staging;

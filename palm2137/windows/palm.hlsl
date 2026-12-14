@@ -7,6 +7,7 @@ cbuffer Instance : register(b1) {float4x4 model;float4 paint;};
 Texture2D<float4> image : register(t0);
 Texture2D<float4> blur : register(t1);
 Texture2D<float> depth : register(t2);
+Texture2D<float4> portraits[5] : register(t3);
 SamplerState linearSampler : register(s0);
 SamplerComparisonState ss : register(s1);
 struct Vertex {float3 p:POSITION;float3 n:NORMAL;uint col:COLOR;uint k:TEXCOORD;};
@@ -30,6 +31,8 @@ Out worldVert(Vertex a){
     float3 c=float3((a.col>>16)&255,(a.col>>8)&255,a.col&255)/255.;
     if(a.k==1||a.k==10)c=paint.rgb;
     if(a.k==3&&paint.a>0)c=paint.a==1?float3(1,.64,.19):float3(.118,.14,.18);
+    uint kind=a.k&255u;
+    if(kind>=13&&kind<=17)c=float3(float(a.col&65535u)/65535.,1.-float(a.col>>16)/65535.,float(a.k>>8)/255.);
     Out o={mul(vp,w),w.xyz,mul(model,float4(a.n,0)).xyz,c,a.k&255u};return o;
 }
 float hash(float2 p){float3 q=frac(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return frac((q.x+q.y)*q.z);}
@@ -38,7 +41,7 @@ float valueNoise(float2 p){
     return lerp(lerp(hash(q),hash(q+float2(1,0)),u.x),lerp(hash(q+float2(0,1)),hash(q+1.),u.x),u.y);
 }
 float3 sky(float3 d){
-    float h=max(0.,d.y);bool night=info.y==2,day=info.y==1;
+    float h=max(0.,d.y);bool night=info.y==2||(info.y>=5&&info.y<=8)||info.y==10,day=info.y==1||info.y==3||info.y==4||info.y==11;
     float3 high=night?float3(.016,.017,.096):day?float3(.11,.38,.84):float3(.15,.081,.43);
     float3 mid=night?float3(.15,.064,.39):day?float3(.27,.72,1.):float3(.95,.218,.44);
     float3 low=night?float3(.65,.098,.38):day?float3(1,.84,.61):float3(1.38,.54,.27);
@@ -62,7 +65,7 @@ float4 background(Screen vtx):SV_TARGET{
 float4 lit(Out vtx):SV_TARGET{
     float3 p=vtx.w,N=normalize(vtx.n),V=normalize(eye.xyz-p),L=sunDir.xyz;
     if(dot(V,N)<0)N=-N;
-    float dist=length(eye.xyz-p),night=float(info.y==2),time=eye.w;
+    float dist=length(eye.xyz-p),night=float(info.y==2||(info.y>=5&&info.y<=8)||info.y==10),time=eye.w;
     float3 base=vtx.color,ref=reflect(-V,N);
     float fres=pow(saturate(1-dot(N,V)),3.);
     float3 specLight=lerp(float3(1,.83,.65),float3(.64,.77,1.),night);
@@ -125,6 +128,13 @@ float4 lit(Out vtx):SV_TARGET{
         float heat=saturate(.64*dot(N,V)+1.2*flame-.63);
         c=lerp(float3(.17,.085,.12),float3(1.75,.18,.018),smoothstep(.0,.54,heat));
         c=lerp(c,float3(2.,1.43,.32),smoothstep(.52,.98,heat));
+    }
+    if(vtx.k>=13&&vtx.k<=17){
+        float3 photo=0;
+        [unroll] for(int i=0;i<5;i++)
+            if(vtx.k==13+i)photo=portraits[i].SampleLevel(linearSampler,base.xy,0).rgb;
+        float3 tint=vtx.k==17?float3(.98,.75,.27):vtx.k==15?float3(.415,.23,.165):float3(.8,.57,.45);
+        c=lerp(photo,tint,base.z)*(.71+.34*saturate(dot(N,normalize(float3(-.5,.65,.76)))));
     }
     if(vtx.k==9)return float4(.01,.012,.038,.74);
     float haze=1-exp(-dist*dist*(info.y<0?.000031:.000012));

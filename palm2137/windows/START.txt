@@ -13,7 +13,9 @@ T       Radio                         M       Wyciszenie
 B       Widok w tył                   H       Klakson
 F       Licznik FPS                   Q       Wyjdź
 
-Na początek wciśnij K, wybierz George Droid i zatwierdź Enterem.
+K otwiera listę misji. Wybierz misję strzałkami i zatwierdź Enterem.
+C przełącza kamerę. Pieszo przeciągnij myszą z wciśniętym lewym
+przyciskiem lub użyj J i L. W laboratorium użyj cyfr z górnego rzędu.
 Zapis gry znajdziesz w %LOCALAPPDATA%\Palm Panic 2137\profil.txt.
 
 https://github.com/rebixpl/palm-panic-2137

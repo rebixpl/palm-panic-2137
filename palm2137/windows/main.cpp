@@ -18,6 +18,7 @@ static int inputKey(WPARAM key){
         case 'H':return 4; case 'G':return 5; case 'C':return 8; case 'V':return 9;
         case 'B':return 11;case 'Q':return 12;case 'W':return 13;case 'E':return 14;
         case 'R':return 15;case 'T':return 17;case '1':return 18;case '2':return 19;
+        case '3':return 20;case '7':return 26;
         case 'O':return 31;case 'P':return 35;case 'L':return 37;case 'J':return 38;
         case 'K':return 40;case 'M':return 46;
         case VK_RETURN:return 36;case VK_TAB:return 48;case VK_SPACE:return 49;
@@ -45,7 +46,19 @@ static LRESULT CALLBACK eventsProc(HWND window,UINT msg,WPARAM key,LPARAM data){
             else if(!(data&(1L<<30))){g.held[code]=true;g.key(code);}
             return 0;
         }
+        case WM_MOUSEMOVE:{
+            static POINT last{};
+            POINT point={GET_X_LPARAM(data),GET_Y_LPARAM(data)};
+            if(g.onFoot()&&GetCapture()==window&&(key&MK_LBUTTON))
+                g.lookFoot((point.x-last.x)*.006f,(point.y-last.y)*.005f);
+            last=point;
+            return 0;
+        }
+        case WM_LBUTTONUP:
+            if(GetCapture()==window)ReleaseCapture();
+            return 0;
         case WM_LBUTTONDOWN:
+            if(g.onFoot()){SetCapture(window);return 0;}
             if(g.mode==Garage||g.mode==Paused){
                 RECT rect;GetClientRect(window,&rect);
                 if(rect.right>0&&rect.bottom>0)
@@ -96,7 +109,7 @@ static void profile(Game& g,const fs::path& file,bool save){
         for(float& t:p.best){f>>t;if(!(t>=0&&t<1e6f))return;}
         f>>s.level>>s.sensitivity>>s.station>>s.done>>s.rubber>>s.stats>>s.sync>>s.mute>>s.captions;
         if(f&&unsigned(p.stage)<3&&unsigned(p.car)<4&&unsigned(p.paint)<7&&unsigned(p.rim)<3&&
-           unsigned(p.map)<3&&unsigned(s.level)<3&&unsigned(s.sensitivity)<3&&unsigned(s.station)<3&&unsigned(s.done)<16){
+           unsigned(p.map)<3&&unsigned(s.level)<3&&unsigned(s.sensitivity)<3&&unsigned(s.station)<3&&unsigned(s.done)<(1u<<size(jobs))){
             g.profile=p;static_cast<Settings&>(g)=s;
         }
     }
@@ -154,10 +167,11 @@ static void windowsTests(HINSTANCE app,Sound& sound){
     SendMessageW(window,WM_KEYDOWN,'K',0);assert(g.page==Jobs);
     SendMessageW(window,WM_KEYUP,'K',0);assert(!g.held[40]);
     SendMessageW(window,WM_KEYDOWN,VK_ESCAPE,0);assert(g.page==Home);
-    g.profile.car=1;g.done=5;g.sensitivity=2;
+    assert(inputKey('3')==20&&inputKey('7')==26);
+    g.profile.car=1;g.done=133;g.sensitivity=2;
     profile(g,L"build/test-profile.txt",true);
     Game loaded;profile(loaded,L"build/test-profile.txt",false);
-    assert(loaded.done==5&&loaded.profile.car==1&&loaded.sensitivity==2);
+    assert(loaded.done==133&&loaded.profile.car==1&&loaded.sensitivity==2);
     printf("Audio decoded. Output device: %s\n",sound.output?"yes":"none");
     sound.update(g,true);g.start(true);sound.update(g,true);
     {

@@ -29,7 +29,8 @@ struct Sound {
     };
     ComPtr<IXAudio2> engine;
     IXAudio2MasteringVoice* output=nullptr;
-    Clip clips[100];
+    static constexpr int motor=98;
+    Clip clips[chapterAudio+size(chapterLines)];
     int speaker=-1,loop=-1;
     bool paused=false;
     void load(int i,string name,bool repeat=false){
@@ -63,7 +64,9 @@ struct Sound {
         for(int i=0;i<int(size(speech));i++)load(i,to_string(i));
         int fx=Loot;
         for(auto name:{"loot","goose","turbo","bonk","beep","jet","win","radio","reactor","boom","alarm"})load(fx++,name);
-        load(90,"motor",true);load(91,"slide",true);load(92,"sunset",true);load(93,"night",true);
+        for(int i=0;i<int(size(chapterLines));i++)load(chapterAudio+i,"astra"+to_string(i));
+        load(Disco,"disco",true);load(Squirt,"squirt");load(Files,"file");load(Surf,"surf",true);
+        load(motor,"motor",true);load(91,"slide",true);load(92,"sunset",true);load(93,"night",true);
     }
     ~Sound(){
         for(auto& c:clips)if(c.voice)c.voice->DestroyVoice();
@@ -78,25 +81,27 @@ struct Sound {
         }
         if(freeze){g.audio.clear();return;}
         output->SetVolume(g.mute?0.f:1.f);
-        if(speaker>=0&&speaker!=g.talk){clips[speaker].stop();speaker=-1;}
+        if(speaker>=0&&speaker!=g.talk&&!(g.astra()&&speaker==chapterAudio+g.dub&&g.radio>0)){clips[speaker].stop();speaker=-1;}
         for(int i:g.audio){
-            if(i==99||i<int(size(speech))){
+            if(i==99||i<int(size(speech))||i>=chapterAudio){
                 if(speaker>=0)clips[speaker].stop();
                 speaker=-1;
                 if(i==99){for(int j=Loot;j<=Alarm;j++)clips[j].stop();continue;}
-                speaker=i;clips[Click].play(.11f);
+                speaker=i;if(i<chapterAudio)clips[Click].play(.11f);
             }
-            clips[i].play(i<int(size(speech))?.99f:i==Click?.14f:i==Win?.37f:i==Reactor?.089f:i==Boom?.36f:i==Alarm?.44f:.55f);
+            clips[i].play((i<int(size(speech))||i>=chapterAudio)?.99f:i==Click?.14f:i==Win?.37f:i==Reactor?.089f:i==Boom?.36f:i==Alarm?.44f:.55f);
         }
         g.audio.clear();
         bool talking=g.radio>0;
-        int next=g.station==2?-1:g.mode!=Garage&&g.map==2?93:92;
+        int next=g.station==2?-1:g.mode==Garage?Sunset:g.map==5||g.map==11?Disco:g.map==9?Sunset:g.map==2||g.map>=6?Night:Sunset;
         if(loop!=next){if(loop>=0)clips[loop].stop();loop=next;}
         if(loop>=0)clips[loop].play(talking?.108f:.305f,false);
-        if(g.mode==Race){
-            clips[90].voice->SetFrequencyRatio(clamp(.65f+g.v*.014f+fmodf(g.v,14.f)*.018f,.6f,1.98f));
-            clips[90].play(talking?.16f:.32f,false);
-        }else clips[90].stop();
+        if(g.sailing()&&g.mode==Race&&g.v>2)clips[Surf].play((talking?.09f:.25f)*min(1.f,g.v/36),false);
+        else clips[Surf].stop();
+        if(g.mode==Race&&!g.walking()&&!g.astra()){
+            clips[motor].voice->SetFrequencyRatio(clamp(.65f+g.v*.014f+fmodf(g.v,14.f)*.018f,.6f,1.98f));
+            clips[motor].play(talking?.16f:.32f,false);
+        }else clips[motor].stop();
         if(g.mode==Race&&g.charge>0)clips[91].play(.19f,false);else clips[91].stop();
     }
 };
