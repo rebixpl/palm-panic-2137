@@ -17,7 +17,11 @@ void Mesh::pole(V a,V b,float r,int c,int k,int sides){
 }
 void Mesh::palm(V p,float h,float t){
     V top=p+V{cosf(t)*.12f,1,sinf(t)*.12f}*h;
-    pole(p,top,h*.022f,0x663747);
+    for(int k=0;k<8;k++){
+        float f=k*.125f;
+        V a=p+(top-p)*f,b=p+(top-p)*(f+.125f);
+        pole(a,b,h*(.021f-.008f*f),k%2?0x765844:0x896e53);
+    }
     for(int i=0;i<10;i++){
         float a=t+2.4f*i; V d=V{cosf(a),0,sinf(a)}*(h*(.34f+.043f*(i%3)));
         V side=cross3(d,up)*.162f;
@@ -26,8 +30,14 @@ void Mesh::palm(V p,float h,float t){
             float f=j/6.f;V next=top+d*f+up*h*(f*(.57f+.1f*(i%2))-.77f*f*f);
             V wid=side*sinf(PiF*(f-.085f));
             for(float q:{1.f,-1.f}){
-                V out=wid*q+d*.072f-up*h*.061f;
-                quad(old,next,next+out-d*.01f,old+out,((i+j)%3)?0x108468:0x56b865);
+                V out=wid*q+d*.072f-up*h*(.027f+.028f*f);
+                int green=(i+j)%3?0x306842:0x63833b;
+                // Taper individual leaflets along each arching frond.
+                for(int l=0;l<3;l++){
+                    V a=old+(next-old)*(l/3.f),b=a+(next-old)*.37f;
+                    V tip=a+out*(.86f+.12f*sinf(i*6+j*3+l));
+                    quad(a,b,tip+d*.029f,tip,green);
+                }
             }old=next;
         }
     }
@@ -35,13 +45,29 @@ void Mesh::palm(V p,float h,float t){
 void Mesh::tower(V pos,float h,float w,int c,int seed){
     box(pos+up*h*.5f,V{w,h,w*.82f},c,7);
     box(pos+up*(h+1),V{w*.73f,2,w*.68f},navy);
-    int neon=seed%3?ice:pink;
+    // Parapets, maintenance sheds, rooftop chillers and recessed service floors.
+    int neon=seed%3?0x4fe8ff:0xff377b;
+    int stone=seed%2?0xa9a6a0:0xc2bdb2;
+    box(pos+up*h,V{w+.26f,.39f,w*.82f+.26f},stone);
+    for(int i=0;i<3;i++){
+        V hvac=pos+V{(i-1)*w*.19f,h+2.42f,w*.11f};
+        box(hvac,V{w*.14f,.87f,w*.18f},0x9a9b97);
+        box(hvac+up*.45f,V{w*.11f,.05f,w*.14f},0x364044);
+    }
+    for(float level=11.2f;level<h-3;level+=13.2f)
+        box(pos+up*level,V{w+.28f,.22f,w*.82f+.28f},stone);
+    for(float d:{-1.f,1.f}){
+        for(float end:{-1.f,1.f})
+            box(pos+V{d*(w*.5f-.12f),h*.5f,end*w*.41f},V{.32f,h,.36f},stone);
+        if(h>30&&seed%3==0)
+            box(pos+V{0,h*.5f,d*w*.411f},V{w*.12f,h,.57f},0x65727b);
+    }
     box(pos+up*(h-.78f),V{w+.16f,.31f,w*.82f+.15f},neon,2);
     if(seed%4==0){
         pole(pos+up*h,pos+up*(h+8),.13f,0x263552);
         box(pos+up*(h+8),V{.44,.52,.44},pink,2);
     }
-    if(seed%2)for(float side:{-1.f,1.f})
+    if(seed%3==1)for(float side:{-1.f,1.f})
         box(pos+V{side*(w*.5f-.5f),h*.5f,w*.414f},V{.18f,h,.17f},neon,2);
 }
 void Mesh::scenery(const Game& g,int map){
@@ -233,8 +259,12 @@ void Mesh::scenery(const Game& g,int map){
             if(i%5<2)band((w*.31f-.064f)*s,(w*.31f+.064f)*s,.034f,0xc0c1bb);
             V p=a.p+a.right*(s*w),q=b.p+b.right*(s*w);
             quad(p-up*1.04f,q-up*1.04f,q+up*.7f,p+up*.7f,0x343753);
-            quad(p+up*.69f,q+up*.69f,q+up*.77f,p+up*.77f,map==2?pink:ice,2);
+            quad(p+up*.69f,q+up*.69f,q+up*.77f,p+up*.77f,map==2?(s>0?pink:ice):0x9ca5a9,map==2?2:0);
             band(w*s,(w+.42f)*s,.77f,0x596687);
+            if(i%4==0){
+                box(V{0,.32,0},V{.16,.83,.16},0x77818a,0,a.pose(s*w));
+                box(V{0,.63,0},V{.19,.115,.18},s<0?0xffad48:0xf7edd7,2,a.pose(s*w));
+            }
             if(i%16==0){
                 V f=p+a.right*(s*.15f);
                 pole(f,f+up*6,.085f,navy);

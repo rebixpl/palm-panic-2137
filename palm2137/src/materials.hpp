@@ -19,7 +19,7 @@ struct Materials {
         // Atlas quadrants are independent scans. Trim the join before filtering.
         constexpr int S=512, layers=16;
         auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:S height:S mipmapped:YES];
-        d.textureType=MTLTextureType2DArray;d.arrayLength=layers*2;d.usage=MTLTextureUsageShaderRead;
+        d.textureType=MTLTextureType2DArray;d.arrayLength=layers*2+4;d.usage=MTLTextureUsageShaderRead;
         d.storageMode=MTLStorageModeShared;
         tiles=[device newTextureWithDescriptor:d];
         vector<float> heights(S*S);
@@ -31,7 +31,7 @@ struct Materials {
         CGColorSpaceRelease(space);
         CGContextSetInterpolationQuality(ctx,kCGInterpolationHigh);
         int layer=0;
-        for(NSString *file in @[@"terrain",@"trim",@"islands",@"details"]){
+        for(NSString *file in @[@"terrain",@"trim",@"islands",@"details",@"towers"]){
             auto path=resource([NSString stringWithFormat:@"assets/%@.png",file]);
             auto image=[[NSImage alloc] initWithContentsOfFile:path];
             CGImageRef atlas=[image CGImageForProposedRect:nullptr context:nil hints:nil];
@@ -40,6 +40,10 @@ struct Materials {
             for(int quadrant=0;quadrant<4;quadrant++,layer++){
                 auto tile=CGImageCreateWithImageInRect(atlas,CGRectMake((quadrant%2)*w+9,(quadrant/2)*h+9,w-18,h-18));
                 CGContextDrawImage(ctx,CGRectMake(0,0,S,S),tile);CGImageRelease(tile);
+                if(layer>=layers){
+                    [tiles replaceRegion:MTLRegionMake2D(0,0,S,S) mipmapLevel:0 slice:layer+layers withBytes:source.data() bytesPerRow:S*4 bytesPerImage:S*S*4];
+                    continue;
+                }
                 float mean[3]={};
                 for(int i=0;i<S*S;i++)for(int k=0;k<3;k++)mean[k]+=source[i*4+k]/float(S*S);
                 // Keep the art-directed paint tint. Preserve local hue and luminance.

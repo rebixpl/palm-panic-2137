@@ -11,7 +11,7 @@ using Texture=id<MTLTexture>;
 using Pipeline=id<MTLRenderPipelineState>;
 using Encoder=id<MTLRenderCommandEncoder>;
 constexpr auto HDR=MTLPixelFormatRGBA16Float, Display=MTLPixelFormatBGRA8Unorm, Depth=MTLPixelFormatDepth32Float;
-struct Frame {M vp,light,inv;V4 eye,sun,info,wake;};
+struct Frame {M vp,light,inv;V4 eye,sun,info,wake,headlamps;};
 struct Instance {M model;V4 paint;unsigned surface;};
 struct GPUModel {id<MTLBuffer> data;unsigned solid=0,glass=0;};
 static M look(V eye,V at){
@@ -31,7 +31,7 @@ struct Renderer {
     id<MTLLibrary> lib;
     id<MTLDepthStencilState> write,read;
     Pipeline solid,shadow,sky,extract,bloom,overlay,rearSolid,rearSky;
-    Texture atlas,depth,ms,scene,light,glow,mirror,mirrorDepth;
+    Texture atlas,depth,resolvedDepth,ms,scene,light,glow,mirror,mirrorDepth;
     GPUModel mesh[Count];
     UI ui;Scene view;
     bool heist=false;
@@ -121,12 +121,12 @@ struct Renderer {
         for(const auto& d:view.list){
             if((rear||pass==0)&&(d.model>=Dash0||d.model==Needle))continue;
             auto& m=mesh[d.model];
-            if((pass==2&&!m.glass)||(pass==0&&(d.model==Shade||d.model==Shard)))continue;
+            if((pass==1&&d.model==Shade)||(pass==2&&!m.glass&&d.model!=Shade)||(pass==0&&(d.model==Shade||d.model==Shard)))continue;
             Instance obj={d.pose,vec(rgb(d.color),float(d.rim)),
                 d.model==Wheel?5u:d.model==Jumbo||d.model==Deck?12u:d.model>=Dash0?6u:
                 (d.model>=Dancer&&d.model<=Stride)||d.model==Cabin||d.model==Sam||d.model==Papa?9u:1u};
             [e setVertexBuffer:m.data offset:0 atIndex:0];[e setVertexBytes:&obj length:sizeof obj atIndex:2];
-            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:pass==2?m.solid:0 vertexCount:pass==2?m.glass:m.solid];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:pass==2&&d.model!=Shade?m.solid:0 vertexCount:pass==2&&d.model!=Shade?m.glass:m.solid];
         }
     }
     static MTLRenderPassDescriptor* pass(Texture target,Texture z=nil,Texture resolve=nil){
@@ -145,6 +145,7 @@ struct Renderer {
     void draw(Game& g,Texture target,id<CAMetalDrawable> drawable=nil){
         if(w!=int(target.width)||h!=int(target.height)){
             w=target.width;h=target.height;scene=tex(w,h,HDR);depth=tex(w,h,Depth,samples);
+            resolvedDepth=samples>1?tex(w,h,Depth):depth;
             ms=samples>1?tex(w,h,HDR,samples):nil;glow=tex(max(1,w/5),max(1,h/5),HDR);
         }
         int idMap=g.mode==Garage?-1:g.finale()?9:g.map;
@@ -154,17 +155,26 @@ struct Renderer {
         bool night=map==2||(map>=5&&map<=8)||map==10;
         V sun=night?norm(V{.29f,.22f,1.f}):norm(V{.32f,map<0?.14f:map==0||map==9?.185f:.52f,-1.f});
         V focus=view.aim;
-        float r=map<0?9.f:52.f;
-        M ortho=simd_matrix(V4{1/r,0,0,0},V4{0,1/r,0,0},V4{0,0,-1.f/255,0},V4{0,0,0,1});
-        Frame f={vp,mul(ortho,look(focus+sun*115,focus)),simd_inverse(vp),vec(view.eye,g.t),vec(sun,1),
-            V4{float(w),float(map),g.mode==Race?smooth(g.boost*3):0.f,float(h)},V4{0,0,0,0}};
+        float r=map<0?9.f:map==9&&view.eye.y>20?145.f:map>=5&&map!=7?23.f:50.f;
+        // Stabilize the light projection on whole shadow texels.
+        V right=norm(cross3(up,sun)),vertical=cross3(sun,right);
+        float texel=2*r/light.width;
+        for(V axis:{right,vertical})focus-=axis*remainderf(dot3(focus,axis),texel);
+        M ortho=simd_matrix(V4{1/r,0,0,0},V4{0,1/r,0,0},V4{0,0,-1.f/360,0},V4{0,0,0,1});
+        Frame f={vp,mul(ortho,look(focus+sun*180,focus)),simd_inverse(vp),vec(view.eye,g.t),vec(sun,1),
+            V4{float(w),float(map),g.mode==Race?smooth(g.boost*3):0.f,float(h)},V4{0,0,0,0},V4{}};
+        if(map==2){
+            auto a=g.road.at(g.s);
+            V car=a.p+a.right*g.x,forward=norm(a.dir*cosf(g.yaw)+a.right*sinf(g.yaw));
+            f.headlamps={car.x,car.z,forward.x,forward.z};
+        }
         if(g.sailing()&&g.mode!=Garage){
             auto a=g.road.at(g.s);V p=a.p+a.right*g.x;
             f.wake={p.x,p.z,g.road.reverse?-1.f:1.f,min(1.f,g.v/28)*smooth(1-p.y)};
         }
         auto cb=[queue commandBuffer];
         Encoder e=[cb renderCommandEncoderWithDescriptor:pass(nil,light)];
-        [e setDepthStencilState:write];[e setRenderPipelineState:shadow];[e setDepthBias:.001 slopeScale:1.55 clamp:0];
+        [e setDepthStencilState:write];[e setRenderPipelineState:shadow];[e setDepthBias:.000016 slopeScale:1.1 clamp:0];
         [e setVertexBytes:&f length:sizeof f atIndex:1];models(e,0);[e endEncoding];
         if(g.inside()){
             Frame rear=f;
@@ -179,7 +189,11 @@ struct Renderer {
             [e setRenderPipelineState:rearSky];[e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
             [e setRenderPipelineState:rearSolid];models(e,2,true);[e endEncoding];
         }
-        e=[cb renderCommandEncoderWithDescriptor:pass(ms?ms:scene,depth,ms?scene:nil)];
+        auto mainPass=pass(ms?ms:scene,depth,ms?scene:nil);
+        auto z=mainPass.depthAttachment;
+        z.storeAction=ms?MTLStoreActionMultisampleResolve:MTLStoreActionStore;
+        if(ms){z.resolveTexture=resolvedDepth;z.depthResolveFilter=MTLMultisampleDepthResolveFilterMin;}
+        e=[cb renderCommandEncoderWithDescriptor:mainPass];
         [e setFragmentTexture:mirror atIndex:1];
         [e setFragmentBytes:&f length:sizeof f atIndex:1];[e setVertexBytes:&f length:sizeof f atIndex:1];
         materials.bind(e);
@@ -191,7 +205,7 @@ struct Renderer {
         [e setRenderPipelineState:extract];[e setFragmentTexture:scene atIndex:0];
         [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];[e endEncoding];
         e=[cb renderCommandEncoderWithDescriptor:pass(target)];
-        [e setRenderPipelineState:bloom];[e setFragmentTexture:scene atIndex:0];[e setFragmentTexture:glow atIndex:1];
+        [e setRenderPipelineState:bloom];[e setFragmentTexture:scene atIndex:0];[e setFragmentTexture:glow atIndex:1];[e setFragmentTexture:resolvedDepth atIndex:2];
         [e setFragmentBytes:&f length:sizeof f atIndex:1];
         [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
         if(!ui.verts.empty()){

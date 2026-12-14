@@ -170,6 +170,17 @@ void Mesh::district(int map){
         box(V{0,.85,-110},V{720,2.1,445},0x577060);
         box(V{0,1.94,-112},V{58,.12,410},0x3e4253);
         box(V{-81,1.94,-45},V{108,.115,230},0x8c8f99);
+        // Apron expansion joints, lead-in lines, parking stops and inset guide lights.
+        for(int i=-17;i<=8;i++){
+            float z=i*12.f;
+            box(V{-57,2.008f,z},V{114,.012f,.056f},0x383c42);
+            for(float d:{-1.f,1.f})box(V{d*25,2.035f,z},V{.18,.04,.35},0xfff0cc,2);
+        }
+        for(int i=1;i<=9;i++)box(V{-i*12.f,2.008f,-84},V{.05,.012f,360},0x373a40);
+        for(float d:{-1.f,1.f}){
+            box(V{-17+d*.16f,2.023f,-31},V{.105,.018,149},0xe7ae46);
+            box(V{d*22.2f,2.023f,-112},V{.22,.018,390},ivory);
+        }
         for(int i=-31;i<8;i++){
             float z=i*10.f;
             box(V{0,2.025,z},V{.55,.03,5},ivory);
@@ -182,6 +193,19 @@ void Mesh::district(int map){
         for(int i=0;i<10;i++){
             float z=avenue-84*i;
             if(i==4)continue;
+            for(float side:{-1.f,1.f}){
+                box(V{side*39,2.14f,z-5},V{2.14,.36,65},0xb8b4ac);
+                box(V{side*24,2.14f,z-5},V{.34,.38,65},0xbbbbb5);
+                box(V{side*29,2.259f,z-5},V{.12,.025,65},0xf6c764);
+                for(int k=0;k<8;k++)
+                    box(V{side*(25.f+k*1.63f),2.271f,z+23},V{.79,.019,3.8},ivory);
+                for(int k=0;k<4;k++){
+                    float along=z-32+15*k;
+                    box(V{side*43,2.24,along},V{4,.38,9},0x686f58);
+                    box(V{side*43,2.51,along},V{3.5,.51,8.5},0x476039);
+                    palm(V{side*43,2.5,along},7.5f+(k+i)%4,i*4+k);
+                }
+            }
             box(V{0,.77,z},V{864,2.4,84},0x577060);
             box(V{0,2,z+34},V{864,.17,14},0x3e4253);
             for(int j=-41;j<42;j++)box(V{j*10.f,2.1,z+34},V{5,.04,.22},ivory);
@@ -195,6 +219,18 @@ void Mesh::district(int map){
                     tower(V{x+15,2,z+3},21+n%47,22,n%2?0x684d76:0x43899a,n+1);
                 }else if(i!=8){
                     for(int k=-1;k<=1;k++)tower(V{x+k*18.f,2,z},8+(n+3*k)%10,15,k?0xee9c95:0x7dc7ba,n+k);
+                }
+                box(V{x,2.07,z+23},V{72,.36,6},0xaba7a0);
+                box(V{x,2.14,z+26},V{72,.42,.25},0xcac9c2);
+                for(int k=0;k<7;k++){
+                    float px=x-26+k*8;
+                    box(V{px,2.19,z+14},V{.085,.06,7.4},ivory);
+                    if((k+n)%3){
+                        int paint=(k+n)%2?0x4c5961:0xdbd6cb;
+                        box(V{px+3,2.67,z+14},V{2.1,1.04,4.7},paint);
+                        box(V{px+3,3.31,z+14},V{1.86,.68,2.7},0x37434d);
+                        box(V{px+3,3.67,z+14},V{1.84,.09,2.28},paint);
+                    }
                 }
                 if(abs(j)<3)palm(V{x+19,2,z+20},10,n);
             }

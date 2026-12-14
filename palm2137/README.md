@@ -112,4 +112,6 @@ Wersja w asemblerze nadal ma własną aplikację i Makefile w katalogu nadrzędn
 
 Cztery atlasy z GPT Image w katalogu `assets` zawierają 16 próbek powierzchni. Przy starcie `src/materials.hpp` wylicza z jasności próbek przybliżoną wysokość, normalne, zacienienie zagłębień i chropowatość. Własny kolor obiektu nadaje odcień materiałowi. Szyby wykorzystują też odbicia, a woda, ogień, neony i lustra mają osobne shadery.
 
+Piąty atlas zawiera cztery elewacje używane na wieżowcach. Metal dodaje cienie kontaktowe z bufora głębi i oświetlenie jezdni zależne od pozycji auta na nocnej trasie. Na mokrej nawierzchni nocnej trasy widać odbicia obiektów z bieżącego kadru. Przy krawędzi ekranu efekt stopniowo zanika.
+
 Metal oblicza gęstość chmur w przestrzeni 3D, światło wewnątrz chmur oraz ich cień na ziemi. Woda korzysta z uproszczonego odbicia chmur. Po renderze sceny gra dodaje dwie skale poświaty, wyostrzenie, kompresję świateł i korekcję barw. Interfejs jest rysowany na końcu.
