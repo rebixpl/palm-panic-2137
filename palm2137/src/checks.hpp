@@ -34,9 +34,9 @@ static void patrolChecks(Renderer& r){
     g.held[14]=false;
     for(int i=0;i<480&&!g.hit;i++)g.tick(dt);
     assert(g.hit>0&&g.foot.z==8);
-    g.enterScene(5);g.key(36);g.phase=2;g.progress=3;
+    g.enterScene(5);g.key(36);g.level=2;g.phase=2;g.progress=3;
     g.agents[2].pos=g.guest;g.agents[2].chasing=true;g.agents[2].alert=1;
-    g.tick(dt);assert(g.hit>0&&g.phase==1&&g.progress==3);
+    g.tick(dt);assert(g.hit>0&&g.phase==2&&g.progress==3&&simd_distance(g.foot,g.guest)<1);
     g.job=6;
     for(auto box:Game::crates)for(float side:{-1.f,1.f}){
         g.enterScene(8);g.key(36);
@@ -93,10 +93,10 @@ static void mechanics(Renderer& r){
             steerFoot(g.objective()-g.foot);
             int before=g.phase;g.tick(dt);
             if(!before&&g.phase==1)r.capture(g,"dance");
-            escort|=g.phase==2;
+            if(g.phase==2){g.held[49]=g.held[14]=false;escort=true;}
         }
         assert(escort&&g.progress==3&&g.won);
-        steerFoot(V{});g.held[49]=false;
+        steerFoot(V{});g.held[49]=false;g.held[14]=true;
         g.key(36);assert(g.map==6);r.capture(g,"vault");
         // Traverse the vault with normal inputs, including the passage between crates.
         auto go=[&](int axis,float target){

@@ -33,10 +33,14 @@ void Game::updateAgents(float dt){
             note("POŚLIZG! TERAZ BIEGNIJ");
         }
         if(a.stun)continue;
-        V target=phase==2&&i==2?guest:foot;
+        bool escort=phase==2;
+        bool intercept=escort&&level==2&&i==2;
+        V target=intercept?guest:foot;
+        bool occupied=escort&&level<2&&!a.chasing&&any_of(agents.begin(),agents.end(),
+            [](const AgentState& agent){return agent.chasing;});
         float range=simd_distance(target,a.pos);
-        bool sees=!hit&&range<(a.chasing?9.5f:phase?6.6f:4.7f);
-        a.alert=clamp(a.alert+dt*(sees?1.8f:-2.8f),0.f,1.f);
+        bool sees=!hit&&!occupied&&range<(a.chasing?7.f:escort?4.f:4.7f);
+        a.alert=clamp(a.alert+dt*(sees?(escort?.92f:1.55f):-2.8f),0.f,1.f);
         if(a.alert>=1)a.chasing=true;
         if(!a.alert)a.chasing=false;
         V patrol={8.3f*sinf(sceneTime*(.55f+i*.06f)+i*2.7f),0,4.f-i*4};
@@ -44,16 +48,17 @@ void Game::updateAgents(float dt){
         float distance=simd_length(delta);
         if(distance>.001f){
             a.heading=atan2f(delta.x,delta.z);
-            float speed=a.chasing?(phase?5.55f:4.65f):sees?0.f:2.65f;
+            float speed=a.chasing?(phase?3.05f+.48f*level:4.25f):sees?0.f:2.65f;
             a.pos+=delta*min(1.f,speed*dt/distance);
         }
         if(hit||!a.chasing)continue;
-        bool caughtGuest=phase==2&&simd_distance(a.pos,guest)<.94f;
+        bool caughtGuest=intercept&&simd_distance(a.pos,guest)<.94f;
         if(!caughtGuest&&simd_distance(a.pos,foot)>=.94f)continue;
-        hit=1.7f;foot={0,0,8};refill=spray=0;sound(Click);
-        if(phase){phase=1;guest={-2,0,-6};}
+        hit=escort?2.8f:1.7f;refill=spray=0;sound(Click);
+        if(escort){foot=safeSpot;guest=foot+V{0,0,-.8f};}
+        else foot={0,0,8};
         for(auto& other:agents){other.alert=0;other.chasing=false;}
-        note(caughtGuest?"FBI PRZEJĘŁO JEFFREYA!":"FBI CIĘ ZŁAPAŁO! SPRÓBUJ ZNOWU");
+        note(escort?"ESKORTA WZNOWIONA  /  RUSZAJ!":"FBI CIĘ ZŁAPAŁO! SPRÓBUJ ZNOWU");
         return;
     }
 }
@@ -129,9 +134,17 @@ void Game::walk(float dt){
             }
         }
     }else if(phase==1){
-        if(simd_distance(foot,guest)<1.8f){phase=2;sound(Loot);note("JEFFREY IDZIE ZA TOBĄ");}
+        if(simd_distance(foot,guest)<1.8f){
+            phase=2;hit=2.2f;refill=0;safeSpot=foot;
+            for(auto& a:agents){a.chasing=false;a.alert=0;}
+            sound(Loot);note("JEFFREY IDZIE ZA TOBĄ");
+        }
     }else{
-        if(map==5&&simd_distance(guest,foot)>1.05f)guest+=norm(foot-guest)*dt*6.9f;
+        if(map==5){
+            float gap=simd_distance(guest,foot);
+            if(gap>1.05f)guest+=norm(foot-guest)*min(gap-1.f,dt*8.6f);
+            if(simd_distance(foot,objective())+3<simd_distance(safeSpot,objective()))safeSpot=foot;
+        }
         if(simd_distance(foot,objective())<1.66f){
             if(map==6)enterScene(7);
             else if(simd_distance(foot,guest)<2.7f)finish(true);
