@@ -452,7 +452,7 @@ float4 lit(Out vtx):SV_TARGET{
         // Saturated LED cores with a hot center under bloom.
         c+=float3(1.7,.065,.028);
     }
-    if(vtx.k==2&&night>.5)c=lerp(c,float3(dot(c,float3(.24,.62,.14))),.08);
+    if(vtx.k==2&&night>.5)c=lerp(c,(float3)dot(c,float3(.24,.62,.14)),.08);
     if(vtx.layer==11&&vtx.k==0){
         float transmission=pow(saturate(dot(L,-V)),3.)*light;
         c+=base*float3(.83,.64,.22)*(.22+transmission);
