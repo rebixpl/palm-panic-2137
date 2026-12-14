@@ -30,3 +30,7 @@ scenery:
 inspect-scenery:
 	mkdir -p build
 	"$(BLENDER)" -b art/PalmCity.blend --python-exit-code 1 --python art/inspect_city.py
+
+.PHONY: island
+island:
+	"$(BLENDER)" -b --factory-startup --python-exit-code 1 --python art/island.py

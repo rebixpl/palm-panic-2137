@@ -235,6 +235,43 @@ save(9,31)
 
 # Cockpit geometry uses the driver's eye as origin. Each steering column has
 # a separate rotating mesh, including the driver's gloves.
+def glove(d,i,trim,accent):
+    # Elliptical sections along the forearm, then four curled fingers.
+    leather=[0x5d4036,0x29374d,0xc32e37,0xf29431][i]
+    lining=[0xe9c99a,0x89ecff,0xffeee0,0x472437][i]
+    def sweep(name,path,c,axis=(1,0,0)):
+        v=[];f=[];n=12
+        for j,(x,y,z,w,h) in enumerate(path):
+            t=(Vector(path[min(j+1,len(path)-1)][:3])-Vector(path[max(0,j-1)][:3])).normalized()
+            b=t.cross(Vector(axis)).normalized()
+            a=b.cross(t)
+            for k in range(n):
+                u=2*pi*k/n
+                p=Vector((x,y,z))+a*w*cos(u)+b*h*sin(u)
+                v.append((p.x*d,p.y,p.z))
+                l=j*n+k;r=j*n+(k+1)%n
+                if j:f.append((l-n,r-n,r,l))
+        f.extend([tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))])
+        obj=mesh(name,v,[face[::d] for face in f],c)
+        for p in obj.data.polygons:p.use_smooth=True
+    sweep('Sleeve',[(.329,-.17,-.23,.061,.061),(.262,-.13,-.126,.061,.055),(.223,-.09,-.066,.051,.047),(.214,-.075,-.047,.048,.045)],dark)
+    sweep('Gauntlet',[(.231,-.101,-.075,.054,.052),(.216,-.078,-.047,.051,.046),(.203,-.063,-.025,.043,.036)],leather)
+    sweep('Piping',[(.223,-.09,-.064,.054,.05),(.22,-.086,-.057,.054,.049)],lining)
+    sweep('Palm',[(.207,-.064,-.037,.04,.034),(.199,-.05,-.007,.04,.031),(.192,-.035,.028,.039,.028),(.187,-.028,.057,.032,.024),(.18,-.023,.077,.022,.018)],leather)
+    for k in range(4):
+        z=.069-.02*k
+        x=sqrt(.19**2-z**2)
+        r=.0115-k*.0006
+        sweep('Grip',[(x+.006,-.039,z,r,r*1.35),(x+.028,-.028,z,r,r*1.37),(x+.035,-.009,z,r,r*1.3),(x+.03,.016,z,r,r),(x+.013,.03,z,r,r),(x-.009,.03,z,r,r),(x-.023,.019,z,r*.7,r*.7)],leather,(0,0,1))
+        ball((d*(x+.022),-.041,z),(.011,.005,.007),dark)
+    sweep('Opposition',[(.184,-.041,.001,.019,.018),(.16,-.036,.022,.018,.017),(.149,-.027,.049,.016,.015),(.145,-.013,.064,.013,.013),(.148,-.004,.07,.009,.009)],leather)
+    # Reinforced panel over the knuckles, with twin contrasting ribs.
+    ball((d*.195,-.060,.027),(.031,.01,.028),0x1d2534)
+    for k in range(3):
+        bar((d*(.183+.01*k),-.072,.014),(d*(.179+.01*k),-.069,.039),.0025,lining)
+    box((d*.217,-.134,-.047),(.054,.014,.026),ink,0,.004,(-.53,0,0))
+    for k in range(3):box((d*(.205+.012*k),-.145,-.047),(.007,.003,.014),accent,2,0,(-.53,.3,0))
+
 def cabin(i):
     accent=[0x71f7da,0x52bbff,0xff4633,0xffbd36][i]
     trim=[0x975034,0xb6c1d3,0xd53532,0xfa8535][i]
@@ -340,6 +377,20 @@ def cabin(i):
             drum((x,.842,-.143),.032,.006,.04,cream)
         sign((.37,.565,-.317),"SOS  GRATIS",.03,cream,True,2)
         box((.364,.764,-.254),(.289,.017,.041),steel,3,.007)
+    # Instrument warning lights, contrasting seat-side trim and centre stack.
+    for j in range(7):
+        box((-.039+j*.013,.605,-.228),(.008,.003,.004),accent if j<5 else cherry,2)
+    for j in range(2):
+        x=.271+j*.124
+        bar((x,.582,-.415),(x,.531,-.415),.023,ink)
+        torus((x,.529,-.415),.021,.002,steel,3,True)
+        sign((x,.526,-.415),["21","23"][j],.016,ice,True,2)
+    if i!=0:
+        box((.33,.572,-.38),(.167,.015,.029),ink,0,.005)
+        sign((.33,.558,-.38),["","AUTO   /   21.5","RACE   /   V6","GRILL   180 C"][i],.016,accent,True,2)
+    for x in [-.103,.103]:
+        box((x,.588,-.353),(.054,.008,.016),dark,0,.003)
+        sign((x,.581,-.353),"SPORT" if i==2 else "AUTO" if x<0 else "TRIP A",.009,accent,True,2)
     save(-9+3*i,-19)
     start("steer"+str(i))
     torus((0,0,0),.19,.019,0x161b29 if i<3 else 0x753e23,0,True)
@@ -351,14 +402,7 @@ def cabin(i):
         box((.111*d,0,-.017),(.142,.037,.048),body,0,.011,(0,.15*d,0))
         box((.112*d,-.021,-.031),(.106,.011,.009),steel,3,.003)
         for k in range(3):box(((.088+k*.015)*d,-.021,-.006),(.009,.005,.006),accent,2)
-        # Knuckles and individual thumbs on the rim.
-        for k in range(4):
-            ball((d*(.181-.005*k),-.032,.045+.012*k),(.029,.017,.013),0x39435b)
-        ball((d*.181,-.008,.032),(.043,.043,.071),dark)
-        ball((d*.153,-.021,.048),(.022,.021,.044),0x30374c).rotation_euler.y=-d*.68
-        ball((d*.184,-.038,.018),(.034,.009,.042),trim)
-        bar((d*.185,0,.013),(d*.261,-.119,-.161),.048,dark)
-        bar((d*.205,-.032,-.027),(d*.212,-.042,-.04),.052,trim)
+        glove(d,i,trim,accent)
     box((0,0,-.108),(.054,.033,.153),steel,3,.013)
     box((0,-.016,0),(.159,.066,.116),body,0,.024)
     box((0,-.051,.008),(.111,.006,.043),steel,3,.003)
@@ -367,6 +411,23 @@ def cabin(i):
     box((0,-.02,.191),(.021,.014,.038),accent,2,.003)
     save(-9+3*i,-21)
 
+start("pontoon")
+for y in [-1.6,1.6]:
+    bar((0,y,.04),(0,y,.29),.3,ink)
+bar((0,-2.05,0),(0,1.83,0),.302,0xf16b26)
+ball((0,-2.05,0),(.302,.23,.302),ink)
+ball((0,1.83,.04),(.302,.61,.32),0xf16b26)
+for y in [-1.93,-1.69,1.55,1.78]:
+    bar((0,y,0),(0,y+.09,0),.312,cream)
+for d in (-1,1):
+    bar((d*.297,-2.04,0),(d*.297,1.83,0),.032,ink)
+    bar((d*.23,-1.67,.24),(d*.23,1.58,.24),.023,cream)
+    for y in [-1.65,-.6,.6,1.55]:box((d*.223,y,.195),(.083,.084,.116),dark,0,.02)
+box((0,0,.286),(.32,3.12,.065),ink,0,.031)
+for j in range(14):box((0,-1.39+.21*j,.319),(.29,.063,.011),dark)
+torus((0,-2.226,0),.17,.029,steel,3,True)
+bar((0,-2.24,0),(0,-2.29,0),.105,dark)
+save(8,-18)
 for i in range(4):cabin(i)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(root,'art','PalmCity.blend'),compress=True)

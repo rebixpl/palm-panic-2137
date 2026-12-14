@@ -1,10 +1,21 @@
 #include "game.hpp"
 void Track::make(int id){
+    sea=id==4;
+    if(sea){
+        length=644;width=23;step=length/N;gates.clear();
+        for(int i=0;i<N;i++)nodes[i]=at(i*step);
+        for(int j=0;j<5;j++)gates.push_back({126.f+j*104,float(array<int,5>{0,-9,7,-6,3}[j]),Pad});
+        return;
+    }
     // Catmull-Rom control points; resample the centerline at equal arc lengths.
     static const vector<vector<V>> paths={
         {V{160,5,0},V{146,6,-108},V{55,8,-174},V{-27,11,-119},V{-148,5,-135},V{-201,4,-47},V{-130,4,36},V{-114,8,157},V{10,13,195},V{119,7,141}},
         {V{184,4,0},V{184,4,-157},V{142,5,-231},V{53,5,-227},V{-22,9,-126},V{-137,8,-147},V{-182,5,-74},V{-126,4,9},V{-178,5,131},V{-97,8,196},V{-17,12,116},V{57,5,163},V{161,4,149}},
-        {V{145,12,0},V{93,19,-102},V{129,16,-202},V{36,12,-257},V{-60,6,-181},V{-162,13,-212},V{-221,16,-117},V{-127,6,-33},V{-159,5,77},V{-105,12,172},V{-1,15,206},V{99,8,134},V{185,8,104}}
+        {V{145,12,0},V{93,19,-102},V{129,16,-202},V{36,12,-257},V{-60,6,-181},V{-162,13,-212},V{-221,16,-117},V{-127,6,-33},V{-159,5,77},V{-105,12,172},V{-1,15,206},V{99,8,134},V{185,8,104}},
+        {V{-310,6,151},V{-387,6,133},V{-396,6,44},V{-305,6,-49},V{-284,6,-130},
+         V{-170,6,-112},V{-80,6,-91},V{8,6,-118},V{83,6,-74},V{102,6,4},
+         V{172,6,66},V{254,6,103},V{294,6,157},
+         V{211,6,172},V{98,6,116},V{4,6,62},V{-122,6,71},V{-222,6,124}}
     };
     const auto& a=paths[id];int m=a.size();vector<V> points;vector<float> distances;
     length=0;width=8.9f-id*.35f;
@@ -12,6 +23,10 @@ void Track::make(int id){
         int i=j/128;float u=(j%128)/128.f;
         V p=a[(i+m-1)%m],q=a[i%m],r=a[(i+1)%m],z=a[(i+2)%m];
         V now=q+.5f*u*(r-p+u*(2.f*p-5.f*q+4.f*r-z+u*(-p+3.f*q-3.f*r+z)));
+        if(id==3){
+            auto hill=[&](float x,float z,float r){return expf(-(x*x+z*z)/r);};
+            now.y=7.8f+15*hill(now.x+180,now.z+20,11000)+10*hill(now.x-80,now.z-28,6300);
+        }
         if(j)length+=simd_distance(now,points.back());
         points.push_back(now);distances.push_back(length);
     }
@@ -37,6 +52,7 @@ void Track::make(int id){
     }
 }
 Station Track::at(float s)const{
+    if(sea)return {V{-342,2.4f*(1-smooth((s-16)/55))+.055f,900-s},V{0,0,-1},V{1,0,0},0};
     float j=wrap(s/step,N);int i=int(j)%N;float f=j-floorf(j);auto &a=nodes[i],&b=nodes[(i+1)%N];
     V d=norm(a.dir+(b.dir-a.dir)*f);
     return {a.p+(b.p-a.p)*f,d,norm(cross3(d,up)),a.bend+(b.bend-a.bend)*f};
@@ -59,12 +75,13 @@ void Game::broadcast(){
     }
     say(playlist.back(),true);playlist.pop_back();nextDJ=time+radio+14;
 }
-void Game::start(bool brief){
-    map=route();page=Home;road.make(map);mode=brief&&(story||job>=0)?Brief:Race;
+void Game::start(bool brief,bool landed){
+    if(!landed)buoys=0;
+    map=job==4&&!landed?4:route();page=Home;road.make(map);mode=brief&&(story||job>=0)?Brief:Race;
     s=x=v=time=slip=charge=input=boost=shield=horn=air=vz=hit=yaw=radio=cool=toast=jet=shake=0;
     pitch=suspension=spring=cameraY=cameraYaw=push=skid=0;ramp=-1;flying=false;rpm=850;gear=1;load=shift=landing=pop=steerRate=0;
     progress=landings=contacts=0;nextDJ=5;support=0;call=0;count=3;previousLap=0;position=6;talk=-1;item=0;
-    newBest=won=false; laps=chase()?1:2;
+    newBest=won=false; laps=chase()||job==4?1:2;
     pursuer=-24;attack=4;warning=blast=lane=blastS=0;phase=strikes=0;hull=3;
     sparks.clear();audio.clear();sound(99);
     for(int i=0;i<5;i++){
@@ -78,7 +95,10 @@ void Game::start(bool brief){
         erase_if(road.gates,[](auto& g){return g.kind==Cone||g.kind==Box;});
         item=3;sound(Reactor);
     }
-    if(mode==Brief)say(chase()?54:job>=0?36+job*2:map==0&&profile.car==1?16:map,true);
+    if(job==4){
+        if(landed){item=buoys>=3?1:0;note(item?"NITRO NA START   /   E":"WYGRAJ WYŚCIG NA WYSPIE");toast=5;}
+        if(!brief)sound(CountdownBeep);
+    }else if(mode==Brief)say(chase()?54:job>=0?36+job*2:map==0&&profile.car==1?16:map,true);
     else sound(CountdownBeep);
 }
 void Game::credit(){
@@ -89,7 +109,7 @@ void Game::credit(){
 void Game::honk(bool flock){
     if(!flock&&horn>0)return;
     horn=flock?horn:job==2?1.2f:4;int n=0;
-    if(!chase())for(auto& b:bots)if(b.s>=s-3&&b.s<s+(flock?138:27)){
+    if(!chase()&&!sailing())for(auto& b:bots)if(b.s>=s-3&&b.s<s+(flock?138:27)){
         b.stun=flock?1.7f:.49f;n++;
     }
     sound(Honk);
@@ -128,12 +148,12 @@ void Game::key(int k){
     if((mode==Garage||mode==Paused||mode==Race)&&(k==5||k==40||k==31)){
         if(mode==Race)pause();
         Page dest=k==5?MapPage:k==40?Jobs:Options;
-        page=page==dest?Home:dest;cursor=page==MapPage?route():page==Jobs?job+1:0;
+        page=page==dest?Home:dest;cursor=page==MapPage?min(route(),2):page==Jobs?job+1:0;
         sound(Click);return;
     }
     if(page!=Home){
         if(k==53){page=Home;return;}
-        int n=page==Options?optionCount:page==Jobs?5:3;
+        int n=page==Options?optionCount:page==Jobs?6:3;
         if(dy||(dx&&page!=Options)){cursor=(cursor+n+(dy?dy:dx))%n;sound(Click);}
         else if(page==Options&&(dx||ok||k==49))setting(dx?dx:1);
         else if(ok||k==49){
@@ -161,9 +181,9 @@ void Game::key(int k){
     if(k==8&&(mode==Race||mode==Paused)){cockpit=!cockpit;dirty=true;return;}
     if(k==15){
         if(mode==Results&&story&&won){profile.stage=map;dirty=true;}
-        start(false);return;
+        start(false,job==4&&map==3);return;
     }
-    if(mode==Results&&ok){if(story&&won&&map<2)start(true);else if((story||job>=0)&&!won)start(false);else garage();return;}
+    if(mode==Results&&ok){if(story&&won&&map<2)start(true);else if((story||job>=0)&&!won)start(false,job==4&&map==3);else garage();return;}
     if(mode==Paused){if(k==35||ok)mode=Race;return;}
     if(mode!=Race)return;
     if(k==35){pause();return;}
@@ -195,6 +215,7 @@ void Game::finish(bool success){
     if(won&&story)profile.stage=(map+1)%3;
     if(won&&job>=0)done|=1<<job;
     dirty=true;sound(won?Win:Crash);
+    if(job==4){radio=0;talk=-1;return;}
     if(chase())say(won?55:58,true);
     else if(!won)chatter({12,42,43},true);
     else say(job>=0?37+2*job:story?3+map:5,true);
@@ -237,7 +258,7 @@ void Game::tick(float dt){
     if(mode!=Race)return;
     if(count>0){
         int old=ceilf(count);count=max(0.f,count-dt);
-        if(int(ceilf(count))!=old)sound(count==0?Loot:CountdownBeep);
+        if(count<=3&&int(ceilf(count))!=old)sound(count==0?Loot:CountdownBeep);
         if(!count&&chase())sound(Boom);
         return;
     }
@@ -245,6 +266,7 @@ void Game::tick(float dt){
     for(float* f:{&horn,&shield,&boost,&hit,&call})*f=max(0.f,*f-dt);
     for(auto& p:sparks){p.p+=p.v*dt;p.v.y-=12*dt;p.life-=dt;}
     erase_if(sparks,[](auto& p){return p.life<=0;});
+    if(sailing()){sail(dt);return;}
     drive(dt);
     int l=int(s/road.length);
     if(l>previousLap&&l<laps){chatter({15,34,35});previousLap=l;note("OSTATNIE OKRĄŻENIE");}
@@ -269,10 +291,19 @@ void Game::tick(float dt){
         else if(!radio&&map==2)say(9);
         else if(!radio&&played[13]==0)say(13);
     }
+    if(job==4){
+        constexpr const char* lines[]={"JANEK: KTO JEST NA LIŚCIE PASAŻERÓW?",
+            "CENTRALA: NAZWISKO ZACZERNIONE.",
+            "JANEK: NAWET NAPIWEK ZACZERNILI?!"};
+        if(phase<3&&s>road.length*(.12f+.32f*phase)){
+            note(lines[phase++]);toast=3.1f;
+        }
+    }
     if(job==0&&time>60&&progress<3){finish(false);return;}
     if(talk==13&&radio<=0&&cool>0)say(14,true);
     if(station==0&&time>=nextDJ&&radio<=0&&!call)broadcast();
     if(position<prev&&time>4)chatter({6,26,27,28});
     if(position>prev&&time>4)chatter({7,26,28});
+    if(l>=laps&&job==4)progress=position==1;
     if(l>=laps)finish(job>=0?progress==targets[job]:position<=(story?3-map:1));
 }

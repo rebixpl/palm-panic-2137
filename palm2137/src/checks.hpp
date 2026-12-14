@@ -2,6 +2,31 @@
 #include <cassert>
 static void mechanics(Renderer& r){
     constexpr float dt=1.f/120;
+    {
+        Game boat;boat.stats=false;boat.key(40);boat.key(13);
+        assert(boat.cursor==5);r.capture(boat,"islandJobs");boat.key(36);
+        assert(boat.job==4);r.capture(boat,"islandHome");boat.start(true);
+        assert(boat.mode==Brief&&boat.sailing());r.capture(boat,"marina");
+        boat.key(36);boat.count=0;boat.held[13]=true;
+        for(int i=0;i<3600&&boat.sailing();i++){
+            float target=0;
+            for(auto& gate:boat.road.gates)if(gate.s>boat.s){target=gate.x;break;}
+            float e=target-boat.x-.31f*boat.slip;
+            boat.held[0]=e<-.7f;boat.held[2]=e>.7f;boat.tick(dt);
+            if(i==460)r.capture(boat,"water");
+            if(i==1050){boat.cockpit=true;r.capture(boat,"seaCabin");boat.cockpit=false;}
+            if(i==1800)r.capture(boat,"arrival");
+        }
+        assert(boat.map==3&&boat.buoys>=3&&boat.item==1&&boat.laps==1);
+        assert(boat.flyover());r.capture(boat,"aerial");
+        boat.count=0;r.capture(boat,"island");
+        boat.s=boat.road.length*.4f;r.capture(boat,"villas");
+        boat.s=boat.road.length-1;boat.v=50;boat.bots[0].s=boat.s+30;
+        for(int i=0;i<6;i++)boat.tick(dt);
+        assert(!boat.won&&boat.mode==Results);boat.key(36);
+        assert(boat.map==3&&boat.s==0);boat.count=0;boat.s=boat.road.length+.1f;boat.tick(dt);
+        assert(boat.won&&(boat.done&16));r.capture(boat,"islandWin");
+    }
     Game g;g.stats=false;
     g.key(5);r.capture(g,"maps");g.key(2);g.key(36);assert(g.route()==1&&!g.story);
     g.key(31);g.key(2);assert(g.level==2);g.key(1);g.key(2);assert(!g.rubber);
@@ -117,8 +142,11 @@ static void tests(Renderer& r){
     }
     for(int car=0;car<4;car++){
         Game race;race.profile.car=car;
-        for(int track=0;track<3;track++){
-            race.key(36);assert(race.mode==Brief&&race.map==track);race.key(36);
+        for(int track=0;track<4;track++){
+            if(track==3){race.story=false;race.job=4;race.start(false,true);}
+            else {
+                race.key(36);assert(race.mode==Brief&&race.map==track);race.key(36);
+            }
             race.held[13]=true;
             int taxi=(car==1);for(auto b:race.bots)taxi+=b.car==1;assert(taxi==1);
             for(int j=0;j<120*180&&race.mode==Race;j++){
@@ -133,10 +161,10 @@ static void tests(Renderer& r){
                 if(car==0&&track==1&&j==1295)r.capture(race,"airport");
             }
             printf("car %d track %d time %.2f position %d\n",car,track,race.time,race.position);
-            assert(race.mode==Results&&race.won&&race.profile.best[track]>0);
+            assert(race.mode==Results&&race.won&&(track==3?race.done&16:race.profile.best[track]>0));
             if(car==1&&track==2)r.capture(race,"end");
-            if(track!=2){race.key(36);assert(race.mode==Brief&&race.map==track+1);race.key(53);}
+            if(track<2){race.key(36);assert(race.mode==Brief&&race.map==track+1);race.key(53);}
         }
     }
-    puts("PASS: garage, story, 12 races, collisions, pickups, horn, drift, rendering and audio");
+    puts("PASS: garage, story, crossing, 16 races, collisions, pickups, horn, drift, rendering and audio");
 }

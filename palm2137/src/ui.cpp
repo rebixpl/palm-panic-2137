@@ -8,7 +8,7 @@ constexpr const char* fullscreenKey="Cmd";
 constexpr int ink=0x091426,slate=0x14263d,muted=0xb3c7da,sea=0x49f6ce,lemon=0xffdb53,cream=0xfffbef,red=0xff4362;
 constexpr int navKeys[]={5,40,31};
 const Track& preview(int id){
-    static const auto circuits=[](){array<Track,3> a;for(int i=0;i<3;i++)a[i].make(i);return a;}();
+    static const auto circuits=[](){array<Track,4> a;for(int i=0;i<4;i++)a[i].make(i);return a;}();
     return circuits[id];
 }
 }
@@ -17,7 +17,7 @@ void Game::click(float x,float y){
     if(page!=Home){
         if(y>686){key(x>880?36:53);return;}
         if(page==MapPage&&x>=105&&x<1335&&y>=205&&y<636){cursor=(x-105)/410;key(36);}
-        if(page==Jobs&&x>115&&x<1325&&y>=210&&y<665){cursor=(y-210)/91;key(36);}
+        if(page==Jobs&&x>115&&x<1325&&y>=210&&y<666){cursor=(y-210)/76;key(36);}
         if(page==Options&&x>244&&x<1196&&y>=202&&y<666){cursor=(y-202)/58;setting(x<720?-1:1);}
         return;
     }
@@ -50,7 +50,7 @@ void UI::draw(const Game& g,int width,int height){
         }
         if(extent>85)mark(0,lemon,5);
         if(!live)return;
-        if(!g.chase())for(auto& b:g.bots)mark(b.s,red,3);
+        if(!g.chase()&&!g.sailing())for(auto& b:g.bots)mark(b.s,red,3);
         if(g.chase())mark(g.pursuer,red,6);
         if(g.job>=0&&g.job<3&&g.progress<targets[g.job])for(auto& a:track.gates)
             if((a.kind==Paper||a.kind==Stop||(a.kind==Ramp&&g.job==1))&&a.taken<0)mark(a.s,lemon,3.8);
@@ -86,16 +86,16 @@ void UI::draw(const Game& g,int width,int height){
                 text(x+24,599,18,c,p.best[i]?"Rekord    "+timer(p.best[i]):"Brak rekordu");
             }
         }else if(g.page==Jobs){
-            for(int i=0;i<5;i++){
-                bool on=i==g.cursor,done=i>0&&(g.done&(1<<(i-1)));int y=210+i*91;
+            for(int i=0;i<6;i++){
+                bool on=i==g.cursor,done=i>0&&(g.done&(1<<(i-1)));int y=210+i*76;
                 int c=i==4?red:i==1?lemon:sea;
-                panel(115,y,1210,82,on?0x253e59:slate);panel(115,y,on?9:3,82,c);
+                panel(115,y,1210,71,on?0x253e59:slate);panel(115,y,on?9:3,71,c);
                 bold(145,y+21,28,c,"0"+to_string(i+1));
                 bold(219,y+12,26,cream,i?jobs[i-1]:events[p.stage],345);
-                text(220,y+47,17,muted,i?details[i-1]:"Fabuła   /   Akt "+to_string(p.stage+1));
+                text(220,y+41,17,muted,i?details[i-1]:"Fabuła   /   Akt "+to_string(p.stage+1));
                 text(592,y+15,21,cream,i?tasks[i-1]:goals[p.stage],468);
-                text(593,y+48,16,c,tracks[i?min(i-1,2):p.stage]);
-                center(1191,y+29,17,on?cream:muted,done?"ZALICZONO":g.job==i-1&&(i||g.story)?"AKTYWNA":i==4?"POŚCIG":"WYBIERZ",175);
+                text(593,y+42,16,c,tracks[i==5?3:i?min(i-1,2):p.stage]);
+                center(1191,y+29,17,on?cream:muted,done?"ZALICZONO":g.job==i-1&&(i||g.story)?"AKTYWNA":i==5?"AMFIBIA":i==4?"POŚCIG":"WYBIERZ",175);
             }
         }else{
             const char* labels[]={"Poziom rywali","Wyrównywanie tempa rywali","Czułość kierownicy","Radio","Napisy","Wyciszenie","Licznik FPS","Synchronizacja pionowa"};
@@ -139,26 +139,48 @@ void UI::draw(const Game& g,int width,int height){
         text(183,668,17,sea,g.job>=0?"MISJA   /   "+string(jobs[g.job]):g.story?"FABUŁA   /   AKT 0"+to_string(map+1):"SZYBKI WYŚCIG");
         bold(182,695,29,cream,tracks[map],345);
         text(555,674,19,cream,g.job>=0?tasks[g.job]:g.story?goals[map]:"W / S    Zmień trasę",400);
-        text(555,709,17,muted,p.best[map]?"Rekord    "+timer(p.best[map]):"Rekord    --:--.--");
+        text(555,709,17,muted,map==3?"Marina   /   644 m przeprawy   /   1 okrążenie":p.best[map]?"Rekord    "+timer(p.best[map]):"Rekord    --:--.--");
         panel(1000,655,380,92,lemon,1,16);bold(1035,669,49,ink,"START");text(1266,694,18,ink,"ENTER  >");
         panel(-700,759,3000,70,ink,.91);
         text(55,773,17,cream,"TAB    Zmień tryb       K    Misje       T    Radio   /   "+string(stations[g.station])+"       M    Dźwięk       F    FPS       "+fullscreenKey+" + Enter    Pełny ekran       Q    Wyjdź",1332);
     }
+    else if(g.flyover()){
+        panel(45,626,522,140,ink,.91);
+        panel(45,626,6,140,sea);
+        text(73,642,19,sea,"ETAP  02    /    WYSPA EPSTEINA");
+        bold(71,673,40,cream,"LITTLE SAINT JAMES");
+        text(73,724,20,lemon,"1 okrążenie    /    "+to_string(int(g.road.length))+" m    /    Wygraj wyścig");
+    }
     else if(g.mode==Race||g.mode==Paused){
         panel(37,34,294,89,ink,.94);panel(37,34,6,89,g.chase()?red:sea);
-        if(g.chase()){
+        if(g.sailing()){
+            bold(58,45,22,sea,"AMFIBIA    /    ETAP 1");
+            text(58,81,21,cream,"Do wyspy    "+to_string(int(ceil(g.road.length-g.s)))+" m");
+        }else if(g.chase()){
             bold(60,46,22,cream,"GEORGE DROID");
             for(int i=0;i<3;i++)panel(61+i*84,90,75,12,g.hull>i?red:slate);
             panel(37,124,294,41,slate);text(58,133,19,cream,"Dystans do bossa    "+to_string(int(max(0.f,g.s-g.pursuer)))+" m",257);
         }else{
             bold(58,34,67,cream,to_string(g.position));bold(115,66,27,muted,"/ 6");
-            text(199,49,15,sea,"OKRĄŻENIE");bold(202,71,29,cream,to_string(g.lap())+" / 2");
+            text(199,49,15,sea,"OKRĄŻENIE");bold(202,71,29,cream,to_string(g.lap())+" / "+to_string(g.laps));
         }
         float clockX=g.chase()?48.f:559.f,clockY=g.chase()?264.f:27.f;
         panel(clockX,clockY,322,62,ink,.91);center(clockX+161,clockY+10,35,cream,timer(g.time),235);
         float fraction=clamp(g.s/(g.laps*g.road.length),0.f,1.f);
         panel(clockX,clockY+59,322,5,slate);panel(clockX,clockY+59,322*fraction,5,sea);
-        if(g.inside()){
+        if(g.sailing()){
+            float y=g.inside()?415:80;
+            panel(1198,y,202,157,ink,.84);
+            text(1214,y+12,16,sea,"TOR WODNY");
+            for(auto& gate:g.road.gates){
+                float ahead=gate.s-g.s;
+                if(ahead<0||ahead>137)continue;
+                float px=1299+gate.x*3.7f,py=y+128-ahead*.65f;
+                for(float dx:{-20.f,20.f})panel(px+dx-3,py,6,10,lemon);
+                panel(px-17,py+4,34,2,sea);
+            }
+            panel(1294+g.x*3.7f,y+127,10,13,cream);
+        }else if(g.inside()){
             panel(1238,414,163,162,ink,.71);
             mapView(g.road,V2{1319,495},121,cream,true);
         }else{
@@ -170,6 +192,7 @@ void UI::draw(const Game& g,int width,int height){
             panel(37,y,318,82,ink,.91);
             text(58,y+10,18,lemon,g.chase()?"UCIECZKA Z BANKU":jobs[g.job]);
             string goal=g.chase()?"Do mostu    "+to_string(int(max(0.f,g.road.length-g.s)))+" m":to_string(g.progress)+" / "+to_string(targets[g.job]);
+            if(g.job==4)goal=g.sailing()?"Bramki   "+to_string(g.buoys)+" / 5    /    3 dają nitro":"Etap 2    /    Zajmij 1. miejsce";
             if(g.job==0){
                 int secs=min(59,int(g.time));
                 goal+=g.progress==3?"    Do mety":string("    21:36:")+(secs<10?"0":"")+to_string(secs);
@@ -204,7 +227,7 @@ void UI::draw(const Game& g,int width,int height){
         }
         panel(38,656,279,113,ink,.94);
         if(g.item)bold(60,672,23,lemon,string("E    ")+powers[g.item],235);
-        else text(60,674,19,muted,g.chase()?"Łup na pokładzie":"?    Zbierz skrzynkę");
+        else text(60,674,19,muted,g.sailing()?"Płyń między bojami":g.chase()?"Łup na pokładzie":"?    Zbierz skrzynkę");
         panel(56,710,241,1,muted,.36);
         text(60,725,19,sea,g.chase()?"B    Spójrz w tył":g.horn?"H    Klakson za "+to_string(int(ceil(g.horn)))+" s":"H    Klakson gotowy");
         if(g.shield)bold(g.inside()?1210:1120,611,22,sea,"OSŁONA    "+to_string(int(ceil(g.shield)))+" s");
@@ -215,11 +238,11 @@ void UI::draw(const Game& g,int width,int height){
             text(58,198,18,cream,"1     Kacper   /   Nitro");
             text(58,229,18,cream,"2     Iga   /   Immunitet");
         }
-        if(g.count>0){
+        if(g.count>0&&g.count<=3){
             center(720,206,117,ink,to_string(int(ceil(g.count))),190);
             center(716,199,117,lemon,to_string(int(ceil(g.count))),190);
             panel(342,560,755,54,ink,.94,11);
-            center(720,574,21,cream,"W S   GAZ / HAMULEC    A D   SKRĘT    SPACJA   POŚLIZG    C   KAMERA",708);
+            center(720,574,21,cream,g.sailing()?"W    GAZ      A D    STER      S    HAMULEC      C    KAMERA":"W S   GAZ / HAMULEC    A D   SKRĘT    SPACJA   POŚLIZG    C   KAMERA",708);
         }
         if(g.mode==Paused){
             panel(-900,-900,3400,2900,ink,.8);nav();
@@ -237,9 +260,13 @@ void UI::draw(const Game& g,int width,int height){
         text(71,316,22,cream,brief?(g.job>=0?tasks[g.job]:goals[g.map]):(g.chase()?"Wytrzymałość   "+to_string(g.hull)+"/3":"Miejsce  "+to_string(g.position)+"/6")+"     "+timer(g.time),483);
         string info=g.chase()?"E    8 sekund osłony     /     B    Widok w tył":g.job==2?"H    Klakson do 30 m od przystanku":g.job==0?"Start 21:36   /   Potem dowieź papier do mety":g.job>=0?"Zalicz cel i dojedź do mety":"2 okrążenia    /    5 rywali";
         if(!brief)info=g.job>=0?(g.won?"Misja zaliczona":g.job==0&&g.time>=60?"Minęła 21:37":"Cel niezrealizowany"):g.newBest?"Nowy rekord trasy!":"Rekord   "+timer(p.best[g.map]);
+        if(g.job==4)info=brief?"Janek: Kurs na wyspę? A kto zapłaci za prom?":g.won?"Paragon zniknął. Na szczęście mamy kopię.":"Spróbuj od startu na wyspie.";
         text(71,358,19,sea,info,482);
         panel(67,425,467,57,lemon,1,10);
         bold(92,437,24,ink,brief?"ENTER     RUSZAJ":(g.story||g.job>=0)&&!g.won?"ENTER     SPRÓBUJ ZNOWU":g.story&&g.map<2?"ENTER     NASTĘPNY AKT":"ENTER     GARAŻ",420);
+    }
+    if(g.job==4&&g.mode!=Garage){
+        text(42,781,14,cream,"© OpenStreetMap contributors  /  openstreetmap.org/copyright",480);
     }
     if(g.captions&&g.radio>0&&g.talk>=0&&g.mode!=Paused){
         auto& l=speech[g.talk];

@@ -49,7 +49,40 @@ void Mesh::scenery(const Game& g,int map){
     mt19937 gen(2137+map);
     auto rand=[&](){return float(gen()%10000)/10000;};
     quad(V{-1300,0,-1300},V{-1300,0,1300},V{1300,0,1300},V{1300,0,-1300},0x165876,6);
-    for(int j=0;j<(garage?54:126);j++){
+    if(map==4){
+        for(int i=0;i<74;i++){
+            V p={-342+(i%2?1:-1)*(26+rand()*152),0,843+rand()*161};
+            box(p,V{26,2,26},navy);
+            tower(p,14+rand()*75,10+rand()*12,i%3?0x635581:0x3381a5,i);
+        }
+        for(int i=-24;i<70;i++){
+            auto a=g.road.at(i),b=g.road.at(i+1);
+            quad(a.p-a.right*8,a.p+a.right*8,b.p+b.right*8,b.p-b.right*8,0x443949,5);
+            for(float d:{-7.9f,7.9f}){
+                V p=a.p+a.right*d;
+                box(p,V{.22,.21,1.1},i%6<3?gold:0xfff9ee,2);
+                if(i%12==0)palm(p,7,i);
+            }
+        }
+        for(int i=77;i<644;i+=24)for(float d:{-23.f,23.f}){
+            V p=g.road.at(i).p+V{d,0,0};
+            pole(p,p+up*.62f,.34f,0xff653b);
+            pole(p+up*.62f,p+up*.82f,.29f,0xffedb5,2);
+        }
+        for(auto& gate:g.road.gates)for(float d:{-5.5f,5.5f}){
+            V p=g.road.at(gate.s).p+V{gate.x+d,0,0};
+            pole(p,p+up*.95f,.79f,navy);
+            pole(p+up*.95f,p+up*4,.32f,ice,2);
+            pole(p+up*4,p+up*4.5f,.5f,gold,2);
+            for(float y:{-1.f,1.f})pole(p+up*2.7f,p+V{d*.29f,2.7f+y,0},.14f,gold,2);
+        }
+        for(int j=0;j<28;j++)palm(V{-415+j*4.f,2,216+10*sinf(j)},9+j%5,j);
+        box(V{-342,1,242},V{16,2,34},0xb17551);
+        for(float d:{-7.f,7.f})pole(V{-342+d,0,259},V{-342+d,8,259},.41f,gold,2);
+        box(V{-342,8,259},V{15,.61,1},ice,2);
+        return;
+    }
+    for(int j=0;map!=3&&j<(garage?54:126);j++){
         float a=rand()*tau,d=garage?80+rand()*125:322+rand()*104;
         V p=V{cosf(a),0,sinf(a)}*d;
         if(garage&&p.z<0&&abs(p.x/d-.35f)<.19f)continue;
@@ -112,7 +145,14 @@ void Mesh::scenery(const Game& g,int map){
         auto band=[&](float l,float r,float y,int c,int k=0){
             quad(a.p+a.right*l+up*y,a.p+a.right*r+up*y,b.p+b.right*r+up*y,b.p+b.right*l+up*y,c,k);
         };
-        band(-w,w,0,0x404052,5);
+        band(-w,w,0,map==3?0x645858:0x404052,5);
+        if(map==3){
+            for(float d:{-1.f,1.f}){
+                V p=a.p+a.right*(d*w),q=b.p+b.right*(d*w);
+                quad(p,q,q-up*7,p-up*7,0xba845b);
+                if(i%9==0)palm(p+a.right*d*(5+rand()*9)-up*4,9+rand()*6,i);
+            }
+        }
         for(float s:{-1.f,1.f}){
             band((w-.67f)*s,w*s,.026f,i%4<2?0xf23a59:0xfff3d9);
             band((w-.98f)*s,(w-.86f)*s,.032f,0xffedc4);
@@ -189,7 +229,7 @@ void Mesh::scenery(const Game& g,int map){
 
 Mesh prop(Model which,const string& assetRoot){
     if(which>=Hotel){
-        constexpr const char* names[]={"riviera","marlin","flamingo","control","hangar","cinema","spire","coconut",
+        constexpr const char* names[]={"riviera","marlin","flamingo","control","hangar","cinema","spire","coconut","island","pontoon",
             "dash0","dash1","dash2","dash3","steer0","steer1","steer2","steer3"};
         static_assert(size(names)==Count-Hotel);
         auto path=assetRoot+"/"+names[which-Hotel]+".mesh";
@@ -269,6 +309,11 @@ void Scene::compose(const Game& g){
         eye=p+a.dir*7.42f+a.right*(4.68f+1.4f*sinf(g.t*.6f))+up*2.35f;
         aim=p+up*.98f+a.right*2.11f;lens=39;
     }
+    if(g.flyover()){
+        float u=smooth((5.6f-g.count)/2.6f);
+        eye=V{-44-34*u,613-52*u,145+30*u};
+        aim=V{-44-34*u,0,-32+20*u};lens=80;
+    }
     if(g.chase()){
         if(!g.held[11]&&g.mode!=Results){
             eye-=forward*1.1f;
@@ -286,7 +331,7 @@ void Scene::compose(const Game& g){
         float dist=track.length-wrap(g.s,track.length);
         if(dist<245||dist>track.length-32)list.push_back({Exhibit,track.at(track.length-14).pose()});
     }
-    for(auto& gate:track.gates){
+    if(!g.sailing())for(auto& gate:track.gates){
         float ds=remainderf(gate.s-g.s,track.length);
         if(ds< -35||ds>305)continue;
         if(gate.taken==int(g.s/track.length)&&(gate.kind==Box||gate.kind==Cone)&&abs(ds)<44)continue;
@@ -316,14 +361,29 @@ void Scene::compose(const Game& g){
                 add(Shard,mul(m,mul(trans(V{d*.82f,.092f,z}),turn(-d*.49f))),V{},V{1.96,.07,.38},0xffeb63);
         }
     }
-    if(!g.chase())for(auto& b:g.bots){
+    if(!g.chase()&&!g.sailing())for(auto& b:g.bots){
         auto n=track.at(b.s);M pose=n.pose(b.x,.065f);
         list.push_back({Shade,pose});
         pose=mul(n.pose(b.x,.065f+b.air),turn(b.pitch,V{1,0,0}));
         car(b.car,b.car==1?cars[1].color:paints[b.color],mul(pose,turn(sinf(b.stun*15)*min(b.stun,.23f)-b.lean*.027f)),b.s,b.lean*.05f,0);
     }
-    list.push_back({Shade,a.pose(g.x,.079f)});
+    if(!g.sailing()||g.s<70)list.push_back({Shade,a.pose(g.x,.079f)});
     M m=mul(a.pose(g.x,.061f+g.air),mul(turn(-g.yaw),mul(turn(g.pitch,V{1,0,0}),turn(.039f*g.input,V{0,0,1}))));
+    if(g.sailing()){
+        float deploy=smooth((g.s-28)/40);
+        for(float d:{-1.f,1.f}){
+            float offset=d*(1.07f+.29f*deploy);
+            list.push_back({Pontoon,mul(m,trans(V{offset,.36f-.22f*deploy,0}))});
+            for(float z:{-1.f,1.f})add(Shard,m,V{d*.99f,.29,z},V{.8,.11,.14},navy);
+            if(g.s>69&&g.v>1)for(int j=0;j<52;j++){
+                float seed=sinf(j*83.1f+d*23.4f);
+                float f=wrap(j*.61803f+g.t*(1.22f+.24f*seed),1.f);
+                V spray={d*(1.4f+f*2+.31f*seed),.065f+.59f*sinf(f*PiF)*abs(cosf(j)),1.6f+f*9};
+                add(Shard,mul(m,mul(trans(spray),turn(seed))),V{},
+                    V{.084,.071,.38}*(1-f)*min(1.f,g.v/22),j%3?0xc6faff:0x47d5e5);
+            }
+        }
+    }
     if(g.inside())interior(g,m);
     else {
         car(g.profile.car,g.color(),m,g.s,g.input,g.profile.rim);

@@ -44,7 +44,7 @@ constexpr Spec cars[]={
     {"HOT DOG BUS","XL   /   GASTRO",51,23,1.33f,6.1f,0xff6a28}
 };
 constexpr int paints[]={0xffc52a,0x13c6b3,0xfe4465,0x7d6ef5,0xeaf0ff,0x243650};
-constexpr const char* tracks[]={"PORT LAGUNA","LOTNISKO DEL SOL","NEONOWA MILA"};
+constexpr const char* tracks[]={"PORT LAGUNA","LOTNISKO DEL SOL","NEONOWA MILA","LITTLE SAINT JAMES","VICE CITY   /   MARINA"};
 constexpr const char* events[]={"Zgubiony bagaż","Ostatni odlot","Nocna taryfa"};
 constexpr const char* goals[]={"Zajmij miejsce na podium","Ukończ w pierwszej dwójce","Wygraj finał"};
 constexpr const char* powers[]={"","NITRO","STADO GĘSI","IMMUNITET"};
@@ -57,10 +57,10 @@ inline float rampY(float u){return rampHeight*u*u*(1.65f-.65f*u);}
 inline float rampSlope(float u){return rampHeight/rampLength*u*(3.3f-1.95f*u);}
 enum Page {Home,MapPage,Jobs,Options};
 constexpr const char* stations[]={"Fala 21:37","Sama muzyka","Wyłączone"};
-constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie","George Droid"};
-constexpr const char* tasks[]={"Zbierz 3 rolki w 60 sekund","Wyląduj po 2 skokach z ramp","Zatrąb przy 3 żółtych przystankach","Wywieź łup i unikaj czerwonych pasów"};
-constexpr const char* details[]={"Jan Paweł II w obiektywie","Licencja pilota zastępczego","Janek ma trzy kursy naraz","Napad na Bank Laguny"};
-constexpr const int targets[]={3,2,3,1};
+constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie","George Droid","Kurs bez paragonu"};
+constexpr const char* tasks[]={"Zbierz 3 rolki w 60 sekund","Wyląduj po 2 skokach z ramp","Zatrąb przy 3 żółtych przystankach","Wywieź łup i unikaj czerwonych pasów","Dopłyń na wyspę i wygraj wyścig"};
+constexpr const char* details[]={"Jan Paweł II w obiektywie","Licencja pilota zastępczego","Janek ma trzy kursy naraz","Napad na Bank Laguny","Wyspa Epsteina   /   Amfibia"};
+constexpr const int targets[]={3,2,3,1,1};
 constexpr int dj=44, optionCount=8;
 struct Settings {
     int level=1,sensitivity=1,station=0,done=0;
@@ -69,6 +69,7 @@ struct Settings {
 struct Gate {float s,x;Pickup kind;int taken=-1;};
 struct Track {
     static constexpr int N=640;
+    bool sea=false;
     Station nodes[N];float length=1,step=1,width=8;
     vector<Gate> gates;
     Station at(float s)const;
@@ -87,7 +88,8 @@ struct Game : Settings {
     float pitch=0,ramp=-1,rampLane=0,suspension=0,spring=0,cameraY=0,cameraYaw=0,push=0,skid=0;
     float nextDJ=0;
     bool flying=false,cockpit=false;
-    bool inside()const{return cockpit&&(mode==Race||mode==Paused)&&!held[11]&&!(chase()&&count>1.3f);}
+    bool flyover()const{return map==3&&count>3&&mode==Race;}
+    bool inside()const{return cockpit&&!flyover()&&(mode==Race||mode==Paused)&&!held[11]&&!(chase()&&count>1.3f);}
     float rpm=850,load=0,shift=0,landing=0,pop=0,steerRate=0;
     float exhaustPulse()const{
         if(flying||ramp>=0||landing>0||pop<.19f)return 0;
@@ -102,7 +104,7 @@ struct Game : Settings {
     vector<int> playlist;
     array<int,60> played{};
     int serial=1;
-    int route()const{return job>=0?min(job,2):story?profile.stage:profile.map;}
+    int route()const{return job==4?3:job>=0?min(job,2):story?profile.stage:profile.map;}
     void click(float x,float y);
     void setting(int d);
     void chatter(initializer_list<int> ids,bool force=false);
@@ -111,6 +113,9 @@ struct Game : Settings {
     void drive(float dt);
     void rivals(float dt);
     void collide();
+    bool sailing()const{return job==4&&map==4;}
+    int buoys=0;
+    void sail(float dt);
     bool chase()const{return job==3;}
     float pursuer=-84,warning=0,attack=0,lane=0,blast=0,blastS=0;
     int hull=3,phase=0,strikes=0;
@@ -133,7 +138,7 @@ struct Game : Settings {
     void say(int i,bool force=false);
     void note(string str){notice=std::move(str);toast=1.45f;}
     void sound(int i){audio.push_back(i);}
-    void key(int k);void start(bool brief);void tick(float dt);
+    void key(int k);void start(bool brief,bool landed=false);void tick(float dt);
     void garage(){mode=Garage;page=Home;radio=cool=0;talk=-1;sound(99);v=0;charge=0;}
     void pause(){if(mode==Race)mode=Paused;fill(begin(held),end(held),false);}
     void honk(bool flock);

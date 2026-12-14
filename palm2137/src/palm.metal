@@ -25,7 +25,7 @@ float noise(float2 p){
     return mix(mix(hash(q),hash(q+float2(1,0)),u.x),mix(hash(q+float2(0,1)),hash(q+1.),u.x),u.y);
 }
 float3 sky(float3 d,constant Frame &f){
-    float h=max(0.,d.y);bool night=f.info.y==2,day=f.info.y==1;
+    float h=max(0.,d.y);bool night=f.info.y==2,day=f.info.y==1||f.info.y>=3;
     float3 high=night?float3(.016,.017,.096):day?float3(.11,.38,.84):float3(.15,.081,.43);
     float3 mid=night?float3(.15,.064,.39):day?float3(.27,.72,1.):float3(.95,.218,.44);
     float3 low=night?float3(.65,.098,.38):day?float3(1,.84,.61):float3(1.38,.54,.27);
@@ -58,7 +58,7 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     float fres=powr(saturate(1-dot(N,V)),3.);
     float3 specLight=mix(float3(1,.83,.65),float3(.64,.77,1.),night);
     float3 fog=mix(float3(.97,.51,.47),float3(.216,.11,.41),night);
-    if(f.info.y==1)fog=float3(.71,.81,.94);
+    if(f.info.y==1||f.info.y>=3)fog=float3(.71,.81,.94);
     float3 c;
     float4 shadow=f.light*float4(p+N*.032,1);
     float2 uv=shadow.xy*float2(.5,-.5)+.5;
@@ -118,7 +118,8 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         c=mix(c,float3(2.,1.43,.32),smoothstep(.52,.98,heat));
     }
     if(in.k==9)return float4(.01,.012,.038,.74);
-    float haze=1-exp(-dist*dist*(f.info.y<0?.000031:.000012));
+    float haze=1-exp(-dist*dist*(f.info.y<0?.000031:f.info.y>=3?.000004:.000012));
+    if(f.info.y==3&&f.eye.y>200)haze*=.12;
     return float4(mix(c,fog,haze*.95),1);
 }
 constexpr sampler linearSampler(filter::linear,address::clamp_to_edge);

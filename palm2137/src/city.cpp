@@ -11,6 +11,15 @@ void Scene::city(const Game& g){
         auto transform=basis(a.right,up,cross3(a.right,up),p);
         list.push_back({id,mul(transform,mul(turn(angle),scale(V{size,size,size})))});
     };
+    if(g.map>=3){
+        list.push_back({Island,matrix_identity_float4x4});
+        if(g.sailing()){
+            place(Hotel,14,-30,1,1.25f);
+            for(int j=0;j<10;j++)place(j%3?Marlin:Flamingo,100+53*j,j%2?-32:31,.17f,j*.78f,1.25f);
+        }else for(int i=0;i<Track::N;i+=12)
+            place(Coconut,i*track.step,i%24?11:-11,track.nodes[i].p.y-3,i,1.45f);
+        return;
+    }
     if(g.map==0){
         for(int i:{44,182,353,418,508,592}){
             float d=i==182||i==418?1.f:-1.f;

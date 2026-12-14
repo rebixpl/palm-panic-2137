@@ -12,6 +12,12 @@ Uruchom przez `make run` w katalogu `palm2137`. Poniższe zmiany są w lokalnym 
 - Dźwięki silnika, powietrza i zawieszenia powstają na żywo. Rozpędź Chili GT i puść gaz na wysokich obrotach, żeby usłyszeć serię strzałów. Z zewnątrz widać też płomień i iskry.
 - `make scenery` odtwarza modele otoczenia i kabin w Blenderze oraz zapisuje `art/PalmCity.blend`. Potem `make inspect-scenery` renderuje podgląd do `build/city-check.png`. Do samej jazdy Blender jest zbędny.
 
+### Kurs bez paragonu
+
+W garażu wciśnij **K**, przejdź do **06** i potwierdź Enterem. Drugim Enterem otworzysz odprawę. Wybrane auto dostanie pływaki. Płyń z mariny między świecącymi bojami, używając W, A, S i D. Za trzy bramki otrzymasz nitro pod **E** na starcie wyścigu na Little Saint James. Wygraj jedno okrążenie z pięcioma rywalami. Po porażce ponawiasz sam wyścig.
+
+Misja jest fikcyjną satyrą. Obrys brzegu w skali metrycznej i położenie budynków pochodzą z [OpenStreetMap](https://www.openstreetmap.org/way/157804855). Dane © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright). Przetworzony wyciąg w `art/shore.json` jest dostępny na tej samej licencji. Wysokości terenu, fasady, tor i odległość od miasta są autorskie. Polecenie `make island` odtwarza `art/Island.blend` oraz siatkę wyspy.
+
 ## Wydane paczki
 
 Pobierz [wydanie dla swojego systemu](https://github.com/rebixpl/palm-panic-2137/releases/latest) i rozpakuj cały ZIP. Na Windowsie otwórz **PalmPanic2137.exe**, a na Macu **Palm Panic 2137.app**. Zostaw pliki gry w tym samym folderze. Gra działa offline.

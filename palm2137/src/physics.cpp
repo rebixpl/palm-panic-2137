@@ -189,3 +189,29 @@ void Game::collide(){
         }
     }
 }
+
+// Water leg uses thrust and rudder drag. The race starts at a separate grid.
+void Game::sail(float dt){
+    bool gas=held[13]||held[126],brake=held[1]||held[125];
+    float steer=float(held[2]||held[124])-float(held[0]||held[123]);
+    input=approach(input,steer,dt*4);
+    float wet=smooth((s-32)/40);
+    v=approach(v,brake||!gas?0.f:boost?52.f:36.f,dt*(brake?27:gas?13:7));
+    yaw=approach(yaw,input*.49f,dt*1.7f);
+    cameraYaw=yaw*.48f;
+    slip=approach(slip,v*sinf(yaw),dt*(44-19*wet));
+    x+=slip*dt;
+    float edge=7+wet*14;
+    if(abs(x)>edge){x=copysignf(edge,x);slip=0;v=max(0.f,v-24*dt);}
+    float last=s;s+=v*cosf(yaw)*dt;
+    drivetrain(dt,gas,brake);
+    air=wet*(.067f+.065f*sinf(t*5));
+    pitch=.035f*wet*sinf(t*4.2f)-.048f*sinf(wet*PiF);
+    if(last<70&&s>=70)note("JANEK: PROM BYŁ DROŻSZY.");
+    if(last<589&&s>=589)note("GPS: ZJEDŹ Z MORZA W PRAWO.");
+    for(auto& gate:road.gates)if(last<gate.s&&s>=gate.s&&abs(x-gate.x)<5.5f){
+        gate.taken=0;buoys++;boost=1.1f;sound(Loot);
+        note(buoys==3?"NITRO NA START WYŚCIGU!":"BOJA   +   PRZYSPIESZENIE");
+    }
+    if(s>=road.length){start(false,true);count=5.6f;toast=7;}
+}

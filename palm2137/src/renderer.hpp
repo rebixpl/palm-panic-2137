@@ -17,8 +17,8 @@ static M look(V eye,V at){
     V z=norm(eye-at),x=norm(cross3(up,z)),y=cross3(z,x);
     return simd_inverse(basis(x,y,z,eye));
 }
-static M perspective(float aspect,float fov){
-    float y=1/tanf(PiF*fov/360)*min(1.f,aspect*9/16),z=720.f/(.115f-720.f);
+static M perspective(float aspect,float fov,float farClip=720.f){
+    float y=1/tanf(PiF*fov/360)*min(1.f,aspect*9/16),z=farClip/(.115f-farClip);
     return simd_matrix(V4{y/aspect,0,0,0},V4{0,y,0,0},V4{0,0,z,-1},V4{0,0,z*.115f,0});
 }
 static NSString* resource(NSString* relative){return [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:relative];}
@@ -145,7 +145,7 @@ struct Renderer {
         int idMap=g.mode==Garage?-1:g.map;
         if(map!=idMap||heist!=g.chase()){map=idMap;heist=g.chase();Mesh env;env.scenery(g,map);upload(World,env);}
         view.compose(g);ui.draw(g,w,h);
-        auto vp=mul(perspective(float(w)/h,view.lens),look(view.eye,view.aim));
+        auto vp=mul(perspective(float(w)/h,view.lens,g.flyover()?1750.f:720.f),look(view.eye,view.aim));
         V sun=norm(V{-.45,.79,.53}),focus=view.aim;
         float r=map<0?9.f:52.f;
         M ortho=simd_matrix(V4{1/r,0,0,0},V4{0,1/r,0,0},V4{0,0,-1.f/255,0},V4{0,0,0,1});
