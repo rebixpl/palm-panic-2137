@@ -42,43 +42,117 @@ Station Track::at(float s)const{
     return {a.p+(b.p-a.p)*f,d,norm(cross3(d,up)),a.bend+(b.bend-a.bend)*f};
 }
 void Game::say(int i,bool force){
-    if(!force&&(radio>0||cool>0))return;
-    talk=i;radio=speech[i].duration;cool=radio+4;sound(i);
+    if(!force&&(radio>0||cool>0||i==talk))return;
+    played[i]=serial++;
+    talk=i;radio=speech[i].duration;cool=radio+3;sound(i);
+}
+void Game::chatter(initializer_list<int> ids,bool force){
+    int best=*ids.begin();
+    for(int id:ids)if(played[id]<played[best]||(played[id]==played[best]&&rng()%2))best=id;
+    say(best,force);
+}
+void Game::broadcast(){
+    if(playlist.empty()){
+        for(int i=dj;i<54;i++)playlist.push_back(i);
+        shuffle(playlist.begin(),playlist.end(),rng);
+        if(played[playlist.back()]==serial-1)swap(playlist.back(),playlist.front());
+    }
+    say(playlist.back(),true);playlist.pop_back();nextDJ=time+radio+14;
 }
 void Game::start(bool brief){
-    map=story?profile.stage%3:profile.map;
-    road.make(map);mode=brief&&story?Brief:Race;
+    map=route();page=Home;road.make(map);mode=brief&&(story||job>=0)?Brief:Race;
     s=x=v=time=slip=charge=input=boost=shield=horn=air=vz=hit=yaw=radio=cool=toast=jet=shake=0;
-    support=0;call=0;count=3;previousLap=0;position=6;talk=-1;item=0;
-    newBest=won=banter=reply=false;
+    pitch=suspension=spring=cameraY=cameraYaw=push=skid=0;ramp=-1;flying=false;
+    progress=landings=contacts=0;nextDJ=5;support=0;call=0;count=3;previousLap=0;position=6;talk=-1;item=0;
+    newBest=won=false; laps=chase()?1:2;
+    pursuer=-24;attack=4;warning=blast=lane=blastS=0;phase=strikes=0;hull=3;
     sparks.clear();audio.clear();sound(99);
     for(int i=0;i<5;i++){
         bots[i]={float(7+7*(i/2)),float((i%2?1:-1)*3),0,0,0,(i+1)%4,(i+2)%6};
     }
     bots[0].color=0;bots[4].car=2;
     if(profile.car==1)bots[0].car=0;
-    if(mode==Brief)say(map==0&&profile.car==1?16:map,true);else sound(Beep);
+    if(job==0||job==2)for(int j=0;j<7;j++)
+        road.gates.push_back({road.length*(.10f+j*.12f),job==0?float(j%3-1)*3.3f:5.7f,job==0?Paper:Stop});
+    if(chase()){
+        erase_if(road.gates,[](auto& g){return g.kind==Cone||g.kind==Box;});
+        item=3;sound(Reactor);
+    }
+    if(mode==Brief)say(chase()?54:job>=0?36+job*2:map==0&&profile.car==1?16:map,true);
+    else sound(Beep);
+}
+void Game::credit(){
+    if(progress>=targets[job])return;
+    progress++;sound(Loot);burst(0xffdf53,24);
+    note(progress==targets[job]?"CEL ZALICZONY! TERAZ DO METY":to_string(progress)+" / "+to_string(targets[job]));
 }
 void Game::honk(bool flock){
     if(!flock&&horn>0)return;
-    horn=flock?horn:4;int n=0;
-    for(auto& b:bots)if(b.s>=s-3&&b.s<s+(flock?138:27)){b.stun=flock?2.3f:1.04f;n++;}
-    sound(Honk);note(n?"GĘSI PRZEJMUJĄ PAS!":"HONK HONK!");
-    if(n)say(11);
+    horn=flock?horn:job==2?1.2f:4;int n=0;
+    if(!chase())for(auto& b:bots)if(b.s>=s-3&&b.s<s+(flock?138:27)){
+        b.stun=flock?1.7f:.49f;n++;
+    }
+    sound(Honk);
+    if(job==2)for(auto& g:road.gates)if(g.kind==Stop&&g.taken<0&&abs(remainderf(g.s-s,road.length))<30){
+        g.taken=1;credit();return;
+    }
+    note(n?"GĘSI PRZEJMUJĄ PAS!":"GĘ GĘ!");
+    if(n)chatter({11,29,30,31});
+}
+void Game::setting(int d){
+    switch(cursor){
+        case 0: level=(level+d+3)%3;break;
+        case 1: rubber=!rubber;break;
+        case 2: sensitivity=(sensitivity+d+3)%3;break;
+        case 3: key(17);return;
+        case 4: captions=!captions;break;
+        case 5: mute=!mute;break;
+        case 6: stats=!stats;break;
+        case 7: sync=!sync;break;
+    }
+    dirty=true;sound(Click);
 }
 void Game::key(int k){
-    if(k==3){stats=!stats;return;}if(k==9){sync=!sync;return;}
-    if(k==46){mute=!mute;return;}if(k==103){full=true;return;}
+    if(k==3||k==9||k==46){
+        bool& flag=k==3?stats:k==9?sync:mute;flag=!flag;dirty=true;return;
+    }
+    if(k==17){
+        station=(station+1)%3;dirty=true;nextDJ=time+.5f;
+        if(talk>=dj&&talk<54){radio=cool=0;talk=-1;sound(99);}
+        note(stations[station]);sound(Click);return;
+    }
+    if(k==103){full=true;return;}
     if(k==12){exit=true;return;}
-    if(k==53){if(mode==Garage)exit=true;else if(mode==Race)pause();else garage();return;}
     bool ok=k==36||k==76;
+    int dx=(k==2||k==124)-(k==0||k==123),dy=(k==1||k==125)-(k==13||k==126);
+    if((mode==Garage||mode==Paused||mode==Race)&&(k==5||k==40||k==31)){
+        if(mode==Race)pause();
+        Page dest=k==5?MapPage:k==40?Jobs:Options;
+        page=page==dest?Home:dest;cursor=page==MapPage?route():page==Jobs?job+1:0;
+        sound(Click);return;
+    }
+    if(page!=Home){
+        if(k==53){page=Home;return;}
+        int n=page==Options?optionCount:page==Jobs?5:3;
+        if(dy||(dx&&page!=Options)){cursor=(cursor+n+(dy?dy:dx))%n;sound(Click);}
+        else if(page==Options&&(dx||ok||k==49))setting(dx?dx:1);
+        else if(ok||k==49){
+            if(mode==Garage){
+                if(page==MapPage){story=false;job=-1;profile.map=cursor;}
+                else {job=cursor-1;story=job<0;}
+                dirty=true;
+            }
+            page=Home;sound(Click);
+        }
+        return;
+    }
+    if(k==53){if(mode==Garage)exit=true;else if(mode==Race)pause();else garage();return;}
     if(mode==Garage){
-        int dx=(k==2||k==124)-(k==0||k==123);
         if(dx)profile.car=(profile.car+4+dx)%4;
         else if(k==8)profile.paint=(profile.paint+1)%7;
         else if(k==15)profile.rim=(profile.rim+1)%3;
-        else if(k==48)story=!story;
-        else if(k==1||k==125||k==13||k==126){story=false;profile.map=(profile.map+((k==1||k==125)?1:2))%3;}
+        else if(k==48){story=!story;job=-1;}
+        else if(dy){story=false;job=-1;profile.map=(profile.map+dy+3)%3;}
         else if(ok||k==49){start(true);return;}
         else return;
         dirty=true;sound(Click);return;
@@ -88,7 +162,7 @@ void Game::key(int k){
         if(mode==Results&&story&&won){profile.stage=map;dirty=true;}
         start(false);return;
     }
-    if(mode==Results&&ok){if(story&&won&&map<2)start(true);else if(story&&!won)start(false);else garage();return;}
+    if(mode==Results&&ok){if(story&&won&&map<2)start(true);else if((story||job>=0)&&!won)start(false);else garage();return;}
     if(mode==Paused){if(k==35||ok)mode=Race;return;}
     if(mode!=Race)return;
     if(k==35){pause();return;}
@@ -114,101 +188,90 @@ void Game::burst(int c,int amount){
         sparks.push_back({p,a.right*(rnd()*6-3)+up*(rnd()*4)-a.dir*(1+rnd()*5),.22f+rnd()*.36f,c});
     }
 }
+void Game::finish(bool success){
+    won=success;mode=Results;call=warning=toast=0;
+    if(job<0&&(!profile.best[map]||time<profile.best[map])){profile.best[map]=time;newBest=true;}
+    if(won&&story)profile.stage=(map+1)%3;
+    if(won&&job>=0)done|=1<<job;
+    dirty=true;sound(won?Win:Crash);
+    if(chase())say(won?55:58,true);
+    else if(!won)chatter({12,42,43},true);
+    else say(job>=0?37+2*job:story?3+map:5,true);
+}
+void Game::pursuit(float dt){
+    // Two changes of pace as the mech drives the getaway car toward the bridge.
+    int zone=min(2,int(3*s/road.length));
+    if(zone>phase){phase=zone;if(phase==1)chatter({56,59},true);else say(57,true);}
+    if(time>1.4f)pursuer+=dt*clamp(22+phase*2+level*2+(s-pursuer-21)*1.45f,13.f,79.f);
+    if(s-pursuer<5){hull=0;finish(false);return;}
+    blast=max(0.f,blast-dt);
+    if(warning>0){
+        warning-=dt;
+        if(warning<=0){
+            strikes++;blast=1.38f;blastS=s;shake=.27f;sound(Boom);
+            V origin=road.at(s).p+road.at(s).right*lane;
+            for(int i=0;i<60;i++){
+                V vel={float(int(rng()%24)-12),float(rng()%24),float(int(rng()%24)-12)};
+                sparks.push_back({origin,vel,.6f+.015f*(rng()%40),i%2?0xff9928:0xffec6b});
+            }
+            if(abs(x-lane)<3.15f&&air<1.38f&&!shield){
+                hull--;v*=.69f;note("TRAFIENIE!");if(!hull){finish(false);return;}
+            }else {note(shield?"OSŁONA TRZYMA":"UNIK!");boost=max(boost,.63f);}
+            attack=3.45f-phase*.44f;
+        }
+    }else if((attack-=dt)<=0){
+        lane=x< -2.35f?-5.f:x>2.35f?5.f:0.f;
+        warning=1.9f-phase*.18f;sound(Alarm);
+    }
+    if(s>=road.length){progress=1;finish(true);}
+}
 void Game::tick(float dt){
     if(mode==Paused)return;
     t+=dt;
     for(float* f:{&radio,&cool,&toast,&shake})*f=max(0.f,*f-dt);
     if(mode==Garage){
-        if(held[38]||held[37])orbit+=(held[37]-held[38])*dt;
+        if(page==Home&&(held[38]||held[37]))orbit+=(held[37]-held[38])*dt;
         return;
     }
     if(mode!=Race)return;
     if(count>0){
         int old=ceilf(count);count=max(0.f,count-dt);
         if(int(ceilf(count))!=old)sound(count==0?Loot:Beep);
+        if(!count&&chase())sound(Boom);
         return;
     }
     time+=dt;
-    for(float* f:{&horn,&shield,&boost,&hit})*f=max(0.f,*f-dt);
-    for(auto& p:sparks){p.p+=p.v*dt;p.v.y-=8*dt;p.life-=dt;}
+    for(float* f:{&horn,&shield,&boost,&hit,&call})*f=max(0.f,*f-dt);
+    for(auto& p:sparks){p.p+=p.v*dt;p.v.y-=12*dt;p.life-=dt;}
     erase_if(sparks,[](auto& p){return p.life<=0;});
-    auto &spec=cars[profile.car];auto a=road.at(s);
-    bool gas=held[13]||held[126],brake=held[1]||held[125];
-    float steer=float(held[2]||held[124])-float(held[0]||held[123]);
-    input=approach(input,steer,dt*6.8f);
-    bool drifting=held[49]&&v>19&&abs(input)>.21f&&air<=0;
-    if(drifting)charge=min(1.7f,charge+dt);
-    else if(charge>0){
-        if(charge>.42f){boost=max(boost,charge*.93f);note("DRIFT   +   NITRO");sound(Turbo);say(10);}
-        charge=0;
-    }
-    float top=spec.top+(boost>0?20:0);
-    float acc=brake?-35.f:gas?spec.accel:-7.f;
-    if(boost>0)acc+=31;
-    v=clamp(v+dt*(v>top?-28.f:acc),0.f,max(v,top));
-    // Angular velocity relative to road tangent. Assistance eases turn-in but
-    // leaves centrifugal slip to the player, with slower recovery in a drift.
-    float turnRate=input*spec.turn*(drifting?1.26f:1.f)*min(v/12,1.f);
-    yaw+=dt*(turnRate-.36f*a.bend*v-yaw*(drifting?2.2f:3.58f));
-    yaw=clamp(yaw,-.66f,.66f);
-    slip+=dt*((sinf(yaw)*v-slip)*(drifting?3.f:spec.grip)-a.bend*v*v*.19f);
-    x+=slip*dt;
-    float wall=road.width-1.13f;
-    if(abs(x)>wall){
-        float side=copysignf(1.f,x);x=wall*side;slip=-side*3;yaw=-side*.089f;
-        if(!hit&&!shield){v*=.74f;hit=.95f;shake=.34f;burst(0xffaf35,21);sound(Crash);say(8);}
-    }
-    s+=dt*v*cosf(yaw)/clamp(1-x*a.bend,.83f,1.17f);
-    vz-=24*dt;air+=vz*dt;if(air<=0)air=vz=0;
-    if(boost||drifting)burst(boost?0x4ffbff:charge>.42?0xffab25:0x9dfaff,1);
+    drive(dt);
     int l=int(s/road.length);
-    if(l>previousLap&&l<laps){say(15,true);previousLap=l;note("OSTATNIE OKRĄŻENIE");}
+    if(l>previousLap&&l<laps){chatter({15,34,35});previousLap=l;note("OSTATNIE OKRĄŻENIE");}
     if(map==1&&wrap(s,road.length)>road.length*.18f&&jet<=l){jet=l+1;sound(Jet);}
     if(air<=0)for(auto& g:road.gates){
         float ds=g.s+l*road.length-s;
         if(g.taken==l||abs(ds)>1.65f||abs(g.x-x)>(g.kind==Cone?1.39f:2.1f))continue;
-        if(g.kind==Box&&item)continue;
+        if(g.kind==Stop||g.kind==Ramp||(g.kind==Box&&item))continue;
+        if(g.kind==Paper){if(g.taken<0&&progress<3&&time<=60){g.taken=l;credit();}continue;}
         g.taken=l;
         if(g.kind==Box){item=1+rng()%3;note(string(powers[item])+"   [E]");sound(Loot);burst(0xffec6a,18);}
         if(g.kind==Pad){boost=max(1.54f,boost);sound(Turbo);}
-        if(g.kind==Ramp){vz=12;air=.07f;note("LOT BEZ REZERWACJI");sound(Turbo);}
-        if(g.kind==Cone&&!shield){v*=.67f;boost=0;shake=.3f;burst(0xff8536,18);sound(Crash);say(8);}
+        if(g.kind==Cone&&!shield){v*=.8f;boost=0;shake=.2f;burst(0xff8536,18);sound(Crash);say(8);}
     }
+    if(chase()){pursuit(dt);return;}
     int prev=position;position=1;
-    for(int i=0;i<5;i++){
-        auto& b=bots[i];float before=b.s-s;
-        b.stun=max(0.f,b.stun-dt);
-        auto n=road.at(b.s+16);
-        float lane=clamp(4.5f*sinf(b.s*.021f+i*2.7f)+n.bend*65,-5.75f,5.75f);
-        for(int j=0;j<i;j++)if(abs(bots[j].s-b.s)<6&&abs(bots[j].x-lane)<2.4f)
-            lane=clamp(bots[j].x+(b.x>bots[j].x?2.5f:-2.5f),-6.f,6.f);
-        b.lean=clamp((lane-b.x)*1.7f,-6.f,6.f);b.x+=b.lean*dt;
-        float target=46.f+map*1.6f-i*1.25f+clamp(-before*.064f,-5.f,5.f)-abs(n.bend)*210;
-        b.v=approach(b.v,b.stun?9.f:target,(b.stun?59.f:16.f+i)*dt);b.s+=b.v*dt;
-        if(abs(b.s-s)<4.3f&&abs(b.x-x)<2.06f&&air<1.3f){
-            if(shield||boost)b.stun=.82f;
-            else{
-                float d=(b.x>x?1.f:-1.f);
-                b.x=clamp(b.x+d*dt*5,-6.8f,6.8f);slip-=d*dt*23;
-                if(!hit){hit=.55f;shake=.13f;burst(0xffd45c,8);sound(Crash);}
-            }
-        }
-        if(b.s>s)position++;
-    }
+    rivals(dt);
+    for(auto& b:bots)if(b.s>s)position++;
     if(story&&support==0&&s>road.length*.46f){
         support=1;call=10;
-        if(profile.car==1)say(19,true);
-        else if(map==2)say(9,true);
+        if(!radio&&profile.car==1)say(19);
+        else if(!radio&&map==2)say(9);
+        else if(!radio&&played[13]==0)say(13);
     }
-    call=max(0.f,call-dt);
-    if(position<prev&&time>4&&profile.car!=1)say(6);
-    if(position>prev&&time>4)say(7);
-    if(!banter&&time>11&&cool<=0&&call==0){say(13);banter=true;}
-    if(banter&&!reply&&radio<=0&&call==0){say(14,true);reply=true;}
-    if(l>=laps){
-        mode=Results;won=position<=(story?3-map:1);
-        if(!profile.best[map]||time<profile.best[map]){profile.best[map]=time;newBest=true;}
-        if(won&&story)profile.stage=(map+1)%3;
-        dirty=true;sound(Win);say(story?(won?3+map:12):(won?5:12),true);
-    }
+    if(job==0&&time>60&&progress<3){finish(false);return;}
+    if(talk==13&&radio<=0&&cool>0)say(14,true);
+    if(station==0&&time>=nextDJ&&radio<=0&&!call)broadcast();
+    if(position<prev&&time>4)chatter({6,26,27,28});
+    if(position>prev&&time>4)chatter({7,26,28});
+    if(l>=laps)finish(job>=0?progress==targets[job]:position<=(story?3-map:1));
 }

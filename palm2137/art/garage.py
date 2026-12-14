@@ -260,18 +260,32 @@ def vehicle(i):
     if i<3:
         box((0,roofFront-.052,h-.112),(.345,.061,.084),black,0,.02)
         bar((0,roofFront-.05,h),(0,roofFront-.05,h-.112),.012,black)
+    # Rubber blades and their short pivot arms follow each windscreen.
+    for cx in (-.39,.36):
+        y=baseFront+(roofFront-baseFront)*.12+.016
+        z=belt+(h-belt)*.12+(.024 if i==1 else 0)
+        bar((cx-.19,baseFront+.012,belt+.015),(cx,y,z),.014,black)
+        bar((cx-.31,y+.019,z-.016),(cx+.31,y-.019,z+.016),.016,black)
+    if i==0:
+        bar((-.04,baseBack-.04,belt+.042),(.31,baseBack-.035,belt+.093),.021,black)
+        bar((.02,baseBack-.035,belt+.084),(.62,baseBack-.035,belt+.103),.016,black)
     driver(i,[1.251,1.105,.987,1.543][i])
 def wheel():
     bar((-.144,0,0),(.144,0,0),.39,rubber)
     for s in (-1,1):
         for r,t,c in [(.328,.149,black),(.286,.152,chrome),(.263,.16,black),(.091,.183,chrome),(.058,.194,black)]:
             bar((s*(t-.019),0,0),(s*t,0,0),r,c,3 if c==chrome else 0)
+        bar((s*.16,0,0),(s*.162,0,0),.216,0x596275)
+        for j in range(5):
+            a=2*pi*j/5
+            box((s*.194,.073*sin(a),.073*cos(a)),(.02,.022,.022),0xe2e6ef,3,.003)
         for j in range(10):
             a=pi*j/5
             box((s*.168,.162*sin(a),.162*cos(a)),(.027,.041,.217),chrome,3,.008,(-a+.13,0,0))
     for j in range(40):
         a=pi*j/20
-        box((0,.385*sin(a),.385*cos(a)),(.273,.056,.018),0x26263b,0,0,(-a,0,0))
+        for side in (-1,1):
+            box((side*.074,.385*sin(a),.385*cos(a)),(.134,.049,.016),0x2b2d42,0,0,(-a,0,.19*side))
 def export(col):
     graph=bpy.context.evaluated_depsgraph_get();output=[bytearray(),bytearray()]
     for ob in col.objects:

@@ -39,7 +39,21 @@ constexpr const char* powers[]={"","NITRO","STADO GĘSI","IMMUNITET"};
 struct Station {V p,dir,right; float bend;
     M pose(float lane=0,float h=0)const{return basis(right,cross3(right,dir),-dir,p+right*lane+up*h);}
 };
-enum Pickup{Box,Pad,Ramp,Cone};
+enum Pickup{Box,Pad,Ramp,Cone,Paper,Stop};
+constexpr float rampLength=10, rampHeight=1.42f;
+inline float rampY(float u){return rampHeight*u*u*(2-u);}
+inline float rampSlope(float u){return rampHeight/rampLength*u*(4-3*u);}
+enum Page {Home,MapPage,Jobs,Options};
+constexpr const char* stations[]={"Fala 21:37","Sama muzyka","Wyłączone"};
+constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie","George Droid"};
+constexpr const char* tasks[]={"Zbierz 3 rolki w 60 sekund","Wyląduj po 2 skokach z ramp","Zatrąb przy 3 żółtych przystankach","Wywieź łup i unikaj czerwonych pasów"};
+constexpr const char* details[]={"Jan Paweł II w obiektywie","Licencja pilota zastępczego","Janek ma trzy kursy naraz","Napad na Bank Laguny"};
+constexpr const int targets[]={3,2,3,1};
+constexpr int dj=44, optionCount=8;
+struct Settings {
+    int level=1,sensitivity=1,station=0,done=0;
+    bool rubber=true,stats=true,sync=true,mute=false,captions=true;
+};
 struct Gate {float s,x;Pickup kind;int taken=-1;};
 struct Track {
     static constexpr int N=640;
@@ -48,20 +62,42 @@ struct Track {
     Station at(float s)const;
     void make(int id);
 };
-struct Bot {float s=0,x=0,v=0,stun=0,lean=0; int car=0,color=0;};
+struct Bot {float s=0,x=0,v=0,stun=0,lean=0; int car=0,color=0;float rubber=0,push=0,air=0,vz=0,ramp=-1,pitch=0;};
 struct Spark {V p,v;float life;int color;};
 struct Profile {int stage=0,car=0,paint=0,rim=0,map=0;float best[3]{};};
 enum Mode {Garage,Brief,Race,Paused,Results};
-struct Game {
+struct Game : Settings {
     Profile profile;
     Track road;Mode mode=Garage;
-    bool story=true,stats=true,sync=true,mute=false,dirty=false,exit=false,full=false;
+    bool story=true,dirty=false,exit=false,full=false;
+    Page page=Home;
+    int cursor=0,job=-1,progress=0,landings=0,contacts=0;
+    float pitch=0,ramp=-1,suspension=0,spring=0,cameraY=0,cameraYaw=0,push=0,skid=0;
+    float nextDJ=0;
+    bool flying=false;
+    vector<int> playlist;
+    array<int,60> played{};
+    int serial=1;
+    int route()const{return job>=0?min(job,2):story?profile.stage:profile.map;}
+    void click(float x,float y);
+    void setting(int d);
+    void chatter(initializer_list<int> ids,bool force=false);
+    void broadcast();
+    void credit();
+    void drive(float dt);
+    void rivals(float dt);
+    void collide();
+    bool chase()const{return job==3;}
+    float pursuer=-84,warning=0,attack=0,lane=0,blast=0,blastS=0;
+    int hull=3,phase=0,strikes=0;
+    void pursuit(float dt);
+    void finish(bool success);
     bool held[256]{};
     int map=0,position=6,laps=2,item=0,talk=-1,previousLap=0,support=0;
     float t=0,time=0,count=0,s=0,x=0,v=0,yaw=0,slip=0,input=0,charge=0,boost=0,shield=0;
     float horn=0,air=0,vz=0,hit=0,radio=0,cool=0,toast=0,orbit=0,call=0,shake=0,jet=0;
     float fps=0,ms=0;
-    bool won=false,newBest=false,banter=false,reply=false;
+    bool won=false,newBest=false;
     string notice;
     vector<int> audio;
     array<Bot,5> bots;
@@ -74,9 +110,9 @@ struct Game {
     void note(string str){notice=std::move(str);toast=1.45f;}
     void sound(int i){audio.push_back(i);}
     void key(int k);void start(bool brief);void tick(float dt);
-    void garage(){mode=Garage;radio=cool=0;talk=-1;sound(99);v=0;charge=0;}
+    void garage(){mode=Garage;page=Home;radio=cool=0;talk=-1;sound(99);v=0;charge=0;}
     void pause(){if(mode==Race)mode=Paused;fill(begin(held),end(held),false);}
     void honk(bool flock);
     void burst(int color,int amount);
 };
-enum FX{Loot=20,Honk,Turbo,Crash,Beep,Jet,Win,Click};
+enum FX{Loot=80,Honk,Turbo,Crash,Beep,Jet,Win,Click,Reactor,Boom,Alarm};

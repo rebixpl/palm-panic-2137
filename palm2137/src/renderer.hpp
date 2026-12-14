@@ -31,6 +31,7 @@ struct Renderer {
     Texture atlas,depth,ms,scene,light,glow;
     GPUModel mesh[Count];
     UI ui;Scene view;
+    bool heist=false;
     int map=-99,w=0,h=0;
     int samples=[device supportsTextureSampleCount:2]?2:1;
     Pipeline pipe(NSString* vert,NSString* frag,MTLPixelFormat fmt,bool hasDepth=false,int n=1,bool blend=false){
@@ -138,7 +139,7 @@ struct Renderer {
             ms=samples>1?tex(w,h,HDR,samples):nil;glow=tex(max(1,w/5),max(1,h/5),HDR);
         }
         int idMap=g.mode==Garage?-1:g.map;
-        if(map!=idMap){map=idMap;Mesh env;env.scenery(g,map);upload(World,env);}
+        if(map!=idMap||heist!=g.chase()){map=idMap;heist=g.chase();Mesh env;env.scenery(g,map);upload(World,env);}
         view.compose(g);ui.draw(g,w,h);
         auto vp=mul(perspective(float(w)/h,view.lens),look(view.eye,view.aim));
         V sun=norm(V{-.45,.79,.53}),focus=view.aim;

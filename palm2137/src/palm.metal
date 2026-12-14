@@ -98,11 +98,21 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         }
     }
     if(in.k==5){
+        float wet=noise(p.xz*.19+noise(p.zx*.48));
+        float streak=powr(saturate(1.-abs(sin((p.x+p.z)*.26+wet*.6))),4.);
+        c+=mix(float3(.21,.56,.81),float3(.88,.09,.38),wet)*streak*night*.31;
+        c+=sky(ref,f)*(.11+.18*night)*fres*smoothstep(.23,.74,wet);
         c+=(hash(floor(p.xz*66))-.5)*.043+noise(p.xz*.78)*.036;
         c+=specLight*powr(saturate(dot(ref,L)),13.)*.14;
         c+=night*float3(.143,.054,.21)*(.3+noise(p.xz*.39));
     }
     if(in.k==2||in.k==10)c=base*(in.k==2?1.87:1.28);
+    if(in.k==11){
+        float flame=noise(p.xz*.87+float2(p.y*.35,time*3.))+noise(p.xy*1.5-time*2.)*.47;
+        float heat=saturate(.64*dot(N,V)+1.2*flame-.63);
+        c=mix(float3(.17,.085,.12),float3(1.75,.18,.018),smoothstep(.0,.54,heat));
+        c=mix(c,float3(2.,1.43,.32),smoothstep(.52,.98,heat));
+    }
     if(in.k==9)return float4(.01,.012,.038,.74);
     float haze=1-exp(-dist*dist*(f.info.y<0?.000031:.000012));
     return float4(mix(c,fog,haze*.95),1);

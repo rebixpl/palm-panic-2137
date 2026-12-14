@@ -17,12 +17,13 @@ struct Mesh {
 };
 inline V point(M m,V p){return simd_mul(m,vec(p,1)).xyz;}
 inline M mul(M a,M b){return simd_mul(a,b);}
-enum Model {Wagon,Taxi,Sport,Bus,Wheel,World,Crate,Jetliner,Shard,Torus,Shade,Count};
+enum Model {Wagon,Taxi,Sport,Bus,Wheel,World,Crate,Jetliner,Shard,Torus,Shade,Jump,Roll,Ferris,Mech,Arm,Leg,Fire,Block,Bank,Exhibit,Bridge,Count};
 Mesh prop(Model which);
 struct Draw{Model model;M pose;int color=0;int rim=0;};
 struct Scene {
     vector<Draw> list;
     V eye,aim;float lens;
     void car(int id,int color,M m,float dist,float steer,int rim);
-    void compose(const Game& g);
+    void compose(const Game& g); void chaseScene(const Game& g);
 };
+Mesh extraProp(Model id);

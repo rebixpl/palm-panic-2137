@@ -107,7 +107,7 @@ void Mesh::scenery(const Game& g,int map){
             }
         }
         if(i%9==0)box(a.p-up*10,V{3,19.92f,3},0x5a566a);
-        if(i<2)for(int j=0;j<20;j++)band(w*(j/10.f-1),w*((j+1)/10.f-1),.061f,(j+i)%2?0x121726:0xfff8ea);
+        if(i<2&&!g.chase())for(int j=0;j<20;j++)band(w*(j/10.f-1),w*((j+1)/10.f-1),.061f,(j+i)%2?0x121726:0xfff8ea);
         if(i%32==0&&map!=1){
             float side=(i%64)?1.f:-1.f;
             V p=a.p+a.right*(side*13);
@@ -133,13 +133,28 @@ void Mesh::scenery(const Game& g,int map){
                 tower(p,23+rand()*61,12+rand()*9,0x312c5d,i);
             }
         }
-        if(i==0||(map==2&&i>255&&i<330&&!(i%5))){
+        if((i==0&&!g.chase())||(map==2&&i>255&&i<330&&!(i%5))){
             M m=a.pose();
             for(float q:{-w,w})box(V{q,3.91,0},V{.43,8,.52},0x222341,0,m);
             box(V{0,7.83,0},V{2*w+.42f,i?.37f:1.55f,.52f},navy,0,m);
             box(V{0,i?7.62f:7.01f,0},V{2*w,.102f,.68f},i%2?ice:pink,2,m);
             if(!i)for(int j=0;j<24;j++)for(int k=0;k<2;k++)
                 box(V{(j-11.5f)*w/12,7.5f+k*.64f,.282f},V{w/12,.64,.04},(j+k)%2?0xfff3e8:0x121530,0,m);
+        }
+    }
+    if(map==0){
+        auto pier=track.at(127).pose(32,18);
+        for(float d:{-1.f,1.f})pole(point(pier,V{d*8,-25,0}),point(pier,V{}),.58,navy);
+        box(V{0,-21,0},V{23,4,11},0xc07758,0,pier);
+        for(int i:{12,365,520}){
+            M hotel=track.nodes[i].pose(-29);
+            box(V{0,-7,0},V{27,14,24},0xcd7c82,0,hotel);
+            for(int j=0;j<5;j++){
+                box(V{0,j*3.4f+1.7f,0},V{16,3.4,19},0x26718a,7,hotel);
+                box(V{0,j*3.4f,0},V{20,.62,22},0xffbd91,0,hotel);
+                box(V{0,j*3.4f+.32f,0},V{20.2,.13,22.2},j%2?pink:ice,2,hotel);
+            }
+            for(float q:{-3.f,0.f,3.f})box(V{9,9,q},V{.6,20,.48},0xffedd6,0,hotel);
         }
     }
     // Oversized flamingo floats mark the marina entrance.
@@ -156,6 +171,18 @@ void Mesh::scenery(const Game& g,int map){
         pole(n+up*7.7f-a.right*3,n+up*7.1f-a.right*3.4f,.73,0x231336);
     }
     if(map==1){
+        for(int i=0;i<Track::N;i+=24){
+            auto& a=track.nodes[i];M m=a.pose(16);
+            box(V{0,-4,0},V{.18,19,.18},navy,0,m);
+            for(int j=0;j<6;j++){
+                float h=.62f-j*.062f;
+                box(V{.5f+j*.72f,5.2f-j*.11f,0},V{.73,h,h},j%2?0xff393c:0xfffaff,0,m);
+            }
+            for(float q:{-15.f,15.f}){
+                V p=a.p+a.right*q;
+                for(int j=0;j<4;j++)box(V{p.x,1.3f,p.z}+a.dir*(j*4.f),V{.55,.61,.55},j%2?ice:gold,2);
+            }
+        }
         box(V{0,.5,0},V{580,1,650},0x577060);
         box(V{99,1.08,0},V{56,.14,560},0x3e4253);
         for(int i=-24;i<=24;i++)for(float s:{-1.f,1.f}){
@@ -163,6 +190,13 @@ void Mesh::scenery(const Game& g,int map){
             box(V{99,1.19f,i*11.f},V{1,.05,6},0xffffff);
         }
         for(int j=0;j<5;j++)box(V{-13,7,float(-60+j*24)},V{75,12,23},0x487091,7);
+        for(int j=0;j<6;j++){
+            M hangar=track.at(17+j*24).pose(27);
+            box(V{0,1,0},V{25,13,22},0x9ca9be,0,hangar);
+            box(V{-12.58,1,0},V{.2,10,19},0x38435a,0,hangar);
+            for(int k=0;k<8;k++)box(V{-12.72f,5,k*2.42f-8.5f},V{.18,.66,1.95},ice,2,hangar);
+            for(float d:{-1.f,1.f})box(V{d*6.6f,8.52,0},V{14,.54,23},0xff7847,0,mul(hangar,turn(-d*.17f,V{0,0,1})));
+        }
         V p={48,1,0};pole(p,p+up*34,3.6,0xc3b3a5,0,14);
         box(p+up*33,V{15,6,15},navy,7);box(p+up*36,V{17,.5,17},gold,2);
         pole(p+up*36,p+up*44,.18,pink,2);
@@ -171,6 +205,7 @@ void Mesh::scenery(const Game& g,int map){
 
 
 Mesh prop(Model which){
+    if(which>=Jump)return extraProp(which);
     Mesh m;
     if(which==Crate){
         m.box(V{},V{1.31,1.31,1.31},0x9e2f92,3);
@@ -229,18 +264,49 @@ void Scene::compose(const Game& g){
     }
     auto& track=g.road;auto a=track.at(g.s);
     V p=a.p+a.right*g.x;float k=g.v/60;
-    eye=p-a.dir*(8.1f+1.35f*k)+up*(3.46f+.66f*k+g.air*.52f)+a.right*(g.shake*.297f*sinf(g.t*97)-g.yaw*1.72f);
-    auto ahead=track.at(g.s+10);
-    aim=ahead.p+ahead.right*(g.x*.74f+g.yaw*3.2f)+up*(.28f+g.air*.29f);lens=54+5*k+smooth(g.boost*3)*6;
+    V forward=a.dir*cosf(g.cameraYaw)+a.right*sinf(g.cameraYaw);
+    eye=p-forward*(8.1f+1.35f*k)+up*(3.46f+.66f*k+g.cameraY)+a.right*(g.shake*.297f*sinf(g.t*97));
+    aim=p+forward*11+up*(.28f+g.cameraY*.64f);
+    lens=54+5*k+smooth(g.boost*3)*5+(g.chase()?6:0);
+    if(g.held[11]){eye=p+forward*7+up*2.35f;aim=p-forward*11+up*3.2f;lens=68;}
     if(g.mode==Brief||g.mode==Results){
         eye=p+a.dir*7.42f+a.right*(4.68f+1.4f*sinf(g.t*.6f))+up*2.35f;
         aim=p+up*.98f+a.right*2.11f;lens=39;
+    }
+    if(g.chase()){
+        if(!g.held[11]&&g.mode!=Results){
+            eye-=forward*1.1f;
+            aim+=up*2.7f;
+            lens+=5;
+        }
+        chaseScene(g);
+    }
+    if(g.map==0){
+        auto boardwalk=track.at(127);
+        M m=boardwalk.pose(32,18);
+        list.push_back({Ferris,mul(m,turn(g.t*.14f,V{0,0,1}))});
+    }
+    if(g.job==0){
+        float dist=track.length-wrap(g.s,track.length);
+        if(dist<245||dist>track.length-32)list.push_back({Exhibit,track.at(track.length-14).pose()});
     }
     for(auto& gate:track.gates){
         float ds=remainderf(gate.s-g.s,track.length);
         if(ds< -35||ds>305)continue;
         if(gate.taken==int(g.s/track.length)&&(gate.kind==Box||gate.kind==Cone)&&abs(ds)<44)continue;
         M m=track.at(gate.s).pose(gate.x,.075f);
+        if(gate.kind==Ramp){list.push_back({Jump,m});continue;}
+        if(gate.kind==Paper||gate.kind==Stop){
+            if(gate.taken>=0||g.progress==3)continue;
+            if(gate.kind==Paper)list.push_back({Roll,mul(mul(m,trans(V{0,1.54f+.18f*sinf(g.t*4),0})),turn(.56f*sinf(g.t*3)))});
+            else {
+                add(Shard,m,V{0,1.4,0},V{.11,2.8,.11},gold);
+                add(Shard,m,V{0,3.2,0},V{2.1,1.54,.18},gold);
+                for(float d:{-.46f,.46f})add(Shard,m,V{d,3.2,.11},V{.27,1,.1},navy);
+                add(Shard,m,V{0,3.2,.11},V{1,.23,.1},navy);
+            }
+            continue;
+        }
         if(gate.kind==Box)list.push_back({Crate,mul(mul(m,trans(V{0,1.3f+.23f*sinf(g.t*4+gate.x),0})),mul(turn(g.t*1.8f),turn(.18f,V{0,0,1})))});
         else if(gate.kind==Cone){
             for(int j=0;j<7;j++){
@@ -248,25 +314,32 @@ void Scene::compose(const Game& g){
                 add(Shard,m,V{0,j*.199f,0},V{h,.2,h},(j==2||j==4)?0xffedde:0xf3421f);
             }
         }else{
-            if(gate.kind==Ramp)m=mul(m,mul(trans(V{0,.74,0}),turn(.23f,V{1,0,0})));
-            add(Shard,m,V{},V{4,.1,6},gate.kind==Ramp?0xfd276c:0x078f87);
+
+            add(Shard,m,V{},V{4,.1,6},0x078f87);
             for(float z:{-1.7f,0.f,1.7f})for(float d:{-1.f,1.f})
                 add(Shard,mul(m,mul(trans(V{d*.82f,.092f,z}),turn(-d*.49f))),V{},V{1.96,.07,.38},0xffeb63);
         }
     }
-    for(auto& b:g.bots){
+    if(!g.chase())for(auto& b:g.bots){
         auto n=track.at(b.s);M pose=n.pose(b.x,.065f);
         list.push_back({Shade,pose});
-        car(b.car,b.car==1?cars[1].color:paints[b.color],mul(pose,turn(b.stun*7-b.lean*.027f)),b.s,b.lean*.05f,0);
+        pose=mul(n.pose(b.x,.065f+b.air),turn(b.pitch,V{1,0,0}));
+        car(b.car,b.car==1?cars[1].color:paints[b.color],mul(pose,turn(sinf(b.stun*15)*min(b.stun,.23f)-b.lean*.027f)),b.s,b.lean*.05f,0);
     }
     list.push_back({Shade,a.pose(g.x,.079f)});
-    M m=mul(a.pose(g.x,.061f+g.air),mul(turn(-g.yaw),mul(turn(g.vz*.014f,V{1,0,0}),turn(.039f*g.input,V{0,0,1}))));
+    M m=mul(a.pose(g.x,.061f+g.air),mul(turn(-g.yaw),mul(turn(g.pitch,V{1,0,0}),turn(.039f*g.input,V{0,0,1}))));
     car(g.profile.car,g.color(),m,g.s,g.input,g.profile.rim);
+    if(g.suspension!=0){
+        auto& body=list[list.size()-5];body.pose=mul(body.pose,trans(up*g.suspension));
+    }
+    if(g.held[1]||g.held[125])for(float d:{-.69f,.69f})
+        add(Shard,m,V{d,.693f,array<float,4>{2.48f,2.38f,2.31f,2.22f}[g.profile.car]},V{.27,.064,.061},0xff1a21);
     if(g.boost)for(float d:{-.715f,.715f})
         add(Shard,m,V{d,.355,2.87},V{.12f,.098f,1.45f+.43f*sinf(g.t*81)},0x5dfdff);
     if(g.shield)add(Torus,m,V{0,.57f+.26f*sinf(6*g.t),0},V{1.52,1,2.65},ice);
     for(auto& q:g.sparks)add(Shard,trans(q.p),V{},V{.094f,.071f,.28f}*min(1.f,q.life*5),q.color);
     if(g.map==1){
+        for(int j=0;j<3;j++)list.push_back({Jetliner,mul(trans(V{48,4.14f,-46.f-49*j}),turn(PiF*.5f))});
         float d=remainderf(g.s/track.length-.232f,1);
         V at=track.at(track.length*.232f).p+V{d*3300,18+fabsf(d)*120,0};
         list.push_back({Jetliner,mul(trans(at),turn(-PiF/2))});

@@ -1,100 +1,246 @@
 #include "ui.hpp"
+namespace {
+constexpr int ink=0x091426,slate=0x14263d,muted=0xb3c7da,sea=0x49f6ce,lemon=0xffdb53,cream=0xfffbef,red=0xff4362;
+constexpr int navKeys[]={5,40,31};
+const Track& preview(int id){
+    static const auto circuits=[](){array<Track,3> a;for(int i=0;i<3;i++)a[i].make(i);return a;}();
+    return circuits[id];
+}
+}
+void Game::click(float x,float y){
+    if(y>=26&&y<88&&x>=408&&x<1098){key(navKeys[int((x-408)/230)]);return;}
+    if(page!=Home){
+        if(y>686){key(x>880?36:53);return;}
+        if(page==MapPage&&x>=105&&x<1335&&y>=205&&y<636){cursor=(x-105)/410;key(36);}
+        if(page==Jobs&&x>115&&x<1325&&y>=210&&y<665){cursor=(y-210)/91;key(36);}
+        if(page==Options&&x>244&&x<1196&&y>=202&&y<666){cursor=(y-202)/58;setting(x<720?-1:1);}
+        return;
+    }
+    if(mode==Paused){if(y>357&&y<463)key(35);return;}
+    if(y>656&&y<749){if(x>1000)key(36);else if(x>50)key(48);}
+    if(x>55&&x<460&&y>=205&&y<413){
+        profile.car=(y-205)/52;dirty=true;sound(Click);
+    }
+    if(x>65&&x<415&&y>=542&&y<584){
+        profile.paint=int((x-65)/50);dirty=true;sound(Click);
+    }
+    if(y>=594&&y<630&&x>65&&x<422)key(15);
+}
 void UI::draw(const Game& g,int width,int height){
     verts.clear();float factor=min(width/1440.f,height/810.f);sx=2*factor/width;sy=2*factor/height;
-    if(g.mode==Garage){
-        auto &p=g.profile;auto& spec=cars[p.car];int map=g.story?p.stage:p.map;
-        panel(62,46,74,6,mint,1,2);panel(144,46,29,6,pink,1,2);
-        text(186,36,19,mint,"OSTATNI KURS   /   21:37");
-        bold(64,65,112,0x331341,"PALM");bold(56,58,112,white,"PALM");
-        bold(56,157,127,0x351438,"PANIC");bold(49,147,127,gold,"PANIC");
-        panel(56,306,416,2,white,.43);
-        text(58,325,17,mint,"GARAŻ     /     0"+to_string(p.car+1)+"   Z   04");
-        bold(56,352,46,white,spec.name,440);
-        text(60,409,20,white,spec.tag);
+    auto& p=g.profile;
+    auto mapView=[&](const Track& track,V2 origin,float extent,int color,bool live=false){
+        float minx=999,minz=999,maxx=-999,maxz=-999;
+        for(auto& n:track.nodes){
+            minx=min(minx,n.p.x);maxx=max(maxx,n.p.x);minz=min(minz,n.p.z);maxz=max(maxz,n.p.z);
+        }
+        float k=extent/max(maxx-minx,maxz-minz);
+        auto at=[&](V a){return origin+V2{a.x-(minx+maxx)*.5f,a.z-(minz+maxz)*.5f}*k;};
+        auto mark=[&](float s,int c,float r){
+            auto a=at(track.at(s).p);panel(a.x-r-2,a.y-r-2,2*r+4,2*r+4,ink);panel(a.x-r,a.y-r,2*r,2*r,c);
+        };
+        for(int pass=0;pass<2;pass++)for(int j=0;j<Track::N;j+=5){
+            auto a=at(track.nodes[j].p),b=at(track.nodes[(j+5)%Track::N].p);
+            line(a,b,(pass?0:5)+(extent>208?7:3.6f),pass?color:ink);
+        }
+        if(extent>85)mark(0,lemon,5);
+        if(!live)return;
+        if(!g.chase())for(auto& b:g.bots)mark(b.s,red,3);
+        if(g.chase())mark(g.pursuer,red,6);
+        if(g.job>=0&&g.job<3&&g.progress<targets[g.job])for(auto& a:track.gates)
+            if((a.kind==Paper||a.kind==Stop||(a.kind==Ramp&&g.job==1))&&a.taken<0)mark(a.s,lemon,3.8);
+        mark(g.s,sea,6);
+    };
+    auto checker=[&](int x,int y,int c){
+        for(int i=0;i<4;i++)for(int j=0;j<3;j++)if((i+j)%2==0)panel(x+i*12-j*3,y+j*12,12,12,c,1,3);
+    };
+    auto nav=[&](){
+        panel(-1000,0,3500,102,ink,.96);checker(59,34,sea);
+        bold(120,32,31,cream,"PALM PANIC");bold(329,32,31,sea,"2137",73);
         for(int i=0;i<3;i++){
-            int y=458+32*i;float extent=i==0?spec.top/62:i==1?spec.accel/24:spec.turn/1.36f;
-            text(60,y-6,17,white,vector<string>{"Prędkość","Przyspieszenie","Skręt"}[i]);
-            panel(213,y+2,231,8,white,.21,2);
-            panel(213,y+2,231*extent,8,i==1?gold:mint,1,2);
+            int x=408+i*230;bool active=g.page==i+1;
+            panel(x+13,30,191,46,active?sea:slate,1,9);
+            center(x+114,42,19,active?ink:cream,array<string,3>{"G    MAPY","K    DZIENNIK","O    USTAWIENIA"}[i],173);
+        }
+    };
+    if(g.page!=Home){
+        panel(-1000,-1000,3700,2800,ink,.94);nav();
+        bool frozen=g.mode==Paused;
+        bold(113,124,48,cream,g.page==MapPage?"Wybór trasy":g.page==Jobs?"Dziennik misji":"Ustawienia");
+        text(972,146,19,sea,frozen?"GRA WSTRZYMANA":"PALM LAGUNA     /     21:37");
+        if(g.page==MapPage){
+            for(int i=0;i<3;i++){
+                int x=105+i*410;bool on=g.cursor==i;auto& route=preview(i);
+                int c=i==0?sea:i==1?lemon:0xff7bad;
+                panel(x,205,396,432,on?0x233d57:slate);panel(x,205,396,6,on?c:0x263e58);
+                text(x+24,229,18,c,array<string,3>{"01    ZACHÓD SŁOŃCA","02    W SAMO POŁUDNIE","03    PO PÓŁNOCY"}[i]);
+                for(int j=0;j<10;j++)panel(x+20+j*39,265,1,239,muted,.09);
+                mapView(route,V2{x+198.f,385},213,c);
+                bold(x+23,522,28,cream,tracks[i],348);
+                text(x+24,565,18,muted,to_string(int(route.length))+" m    /    2 okrążenia");
+                text(x+24,599,18,c,p.best[i]?"Rekord    "+timer(p.best[i]):"Brak rekordu");
+            }
+        }else if(g.page==Jobs){
+            for(int i=0;i<5;i++){
+                bool on=i==g.cursor,done=i>0&&(g.done&(1<<(i-1)));int y=210+i*91;
+                int c=i==4?red:i==1?lemon:sea;
+                panel(115,y,1210,82,on?0x253e59:slate);panel(115,y,on?9:3,82,c);
+                bold(145,y+21,28,c,"0"+to_string(i+1));
+                bold(219,y+12,26,cream,i?jobs[i-1]:events[p.stage],345);
+                text(220,y+47,17,muted,i?details[i-1]:"Fabuła   /   Akt "+to_string(p.stage+1));
+                text(592,y+15,21,cream,i?tasks[i-1]:goals[p.stage],468);
+                text(593,y+48,16,c,tracks[i?min(i-1,2):p.stage]);
+                center(1191,y+29,17,on?cream:muted,done?"ZALICZONO":g.job==i-1&&(i||g.story)?"AKTYWNA":i==4?"POŚCIG":"WYBIERZ",175);
+            }
+        }else{
+            const char* labels[]={"Poziom rywali","Wyrównywanie tempa rywali","Czułość kierownicy","Radio","Napisy","Wyciszenie","Licznik FPS","Synchronizacja pionowa"};
+            auto state=[](bool yes){return yes?"Wł.":"Wył.";};
+            const char* values[]={g.level==0?"Spokojny":g.level==1?"Sportowy":"Ekspert",state(g.rubber),
+                g.sensitivity==0?"Niska":g.sensitivity==1?"Średnia":"Wysoka",stations[g.station],state(g.captions),state(g.mute),state(g.stats),state(g.sync)};
+            for(int i=0;i<optionCount;i++){
+                int y=202+i*58;bool on=i==g.cursor;
+                panel(244,y,952,53,on?sea:slate);
+                text(274,y+13,22,on?ink:cream,labels[i]);
+                center(995,y+13,21,on?ink:sea,string("<     ")+values[i]+"     >",350);
+            }
+        }
+        text(119,707,19,muted,"ESC    Wróć       W S    Wybierz       A D    Zmień");
+        panel(909,690,407,58,sea,1,10);
+        center(1114,705,23,ink,g.page==Options?"ENTER    ZMIEŃ":frozen?"ENTER    WRÓĆ":"ENTER    WYBIERZ",380);
+    }else if(g.mode==Garage){
+        nav();auto& spec=cars[p.car];int map=g.route();
+        panel(44,131,422,503,ink,.87);panel(44,131,5,503,sea);
+        text(72,157,18,sea,"GARAŻ    /    A   D");text(301,157,17,muted,"J   L    Obrót");
+        for(int i=0;i<4;i++){
+            int y=205+52*i;bool on=i==p.car;
+            panel(65,y,374,47,on?sea:slate,on?1:.72,8);
+            text(89,y+13,18,on?ink:muted,"0"+to_string(i+1));
+            bold(140,y+8,26,on?ink:cream,cars[i].name,287);
+        }
+        text(73,429,18,cream,spec.tag);text(298,429,18,sea,to_string(int(spec.top*3.6f))+" km/h");
+        for(int i=0;i<3;i++){
+            float extent=i==0?spec.top/62:i==1?spec.accel/24:spec.turn/1.36f;
+            int x=73+i*123;
+            text(x,470,16,muted,array<string,3>{"Prędkość","Przysp.","Skręt"}[i]);
+            panel(x,500,108,6,slate);panel(x,500,108*extent,6,i==2?lemon:sea);
         }
         for(int i=0;i<=6;i++){
-            int x=65+42*i;
-            if(p.paint==i)panel(x-4,568,36,31,white,1,5);
-            panel(x,572,28,23,i?paints[i-1]:spec.color,1,5);
+            int x=72+50*i;
+            if(p.paint==i)panel(x-4,542,42,37,cream,1,6);
+            panel(x,546,34,29,i?paints[i-1]:spec.color,1,6);
         }
-        text(376,574,16,white,"C   Lakier");
-        text(60,614,17,white,"A D   Auto       R   Felgi  "+to_string(p.rim+1)+"/3       J L   Obrót");
-        panel(51,662,885,83,dark,.94,16);panel(51,662,6,83,mint,1,16);
-        text(86,675,16,mint,g.story?"FABUŁA     /     AKT  0"+to_string(map+1):"SZYBKI WYŚCIG     /     TRASA  0"+to_string(map+1));
-        bold(83,697,31,white,tracks[map]);
-        text(492,678,18,white,g.story?goals[map]:"W / S    Zmień trasę");
-        text(492,707,17,0x9baccd,p.best[map]?"Rekord   "+timer(p.best[map]):"Rekord   --:--.--");
-        panel(975,662,398,83,gold,1,16);
-        bold(1014,673,47,dark,"START");text(1256,695,19,dark,"ENTER  >");
-        text(60,765,17,white,"TAB   Zmień tryb       W / S   Wybierz trasę       M   Dźwięk       F   FPS       V   VSync       Cmd + Enter   Pełny ekran       Q   Wyjdź",1310);
-    }else if(g.mode==Race||g.mode==Paused){
-        panel(32,32,211,88,dark,.92,15);
-        bold(57,32,68,gold,to_string(g.position));bold(111,62,31,white,"/ 6");
-        text(177,70,17,mint,"POZ.");
-        panel(31,130,207,36,pink,1,9);bold(55,134,22,white,"OKR.   "+to_string(g.lap())+" / 2");
-        panel(601,31,230,51,dark,.89,12);center(721,37,32,white,timer(g.time),201);
-        auto map=[&](V a){return V2{1306,196}+V2{a.x,a.z}*.367f;};
-        auto& road=g.road;
-        for(int k=0;k<2;k++)for(int j=0;j<Track::N;j+=5){
-            auto a=map(road.nodes[j].p),b=map(road.nodes[(j+5)%Track::N].p);
-            line(a,b,k?3.5f:9.f,k?white:dark);
+        text(73,598,17,cream,"C    Lakier           R    Felgi    "+to_string(p.rim+1)+" / 3");
+        panel(45,655,934,92,ink,.95);mapView(preview(map),V2{108,701},65,sea);
+        text(183,668,17,sea,g.job>=0?"MISJA   /   "+string(jobs[g.job]):g.story?"FABUŁA   /   AKT 0"+to_string(map+1):"SZYBKI WYŚCIG");
+        bold(182,695,29,cream,tracks[map],345);
+        text(555,674,19,cream,g.job>=0?tasks[g.job]:g.story?goals[map]:"W / S    Zmień trasę",400);
+        text(555,709,17,muted,p.best[map]?"Rekord    "+timer(p.best[map]):"Rekord    --:--.--");
+        panel(1000,655,380,92,lemon,1,16);bold(1035,669,49,ink,"START");text(1266,694,18,ink,"ENTER  >");
+        panel(-700,759,3000,70,ink,.91);
+        text(55,773,17,cream,"TAB    Zmień tryb       K    Misje       T    Radio   /   "+string(stations[g.station])+"       M    Dźwięk       F    FPS       Cmd + Enter    Pełny ekran       Q    Wyjdź",1332);
+    }
+    else if(g.mode==Race||g.mode==Paused){
+        panel(37,34,294,89,ink,.94);panel(37,34,6,89,g.chase()?red:sea);
+        if(g.chase()){
+            bold(60,46,22,cream,"GEORGE DROID");
+            for(int i=0;i<3;i++)panel(61+i*84,90,75,12,g.hull>i?red:slate);
+            panel(37,124,294,41,slate);text(58,133,19,cream,"Dystans do bossa    "+to_string(int(max(0.f,g.s-g.pursuer)))+" m",257);
+        }else{
+            bold(58,34,67,cream,to_string(g.position));bold(115,66,27,muted,"/ 6");
+            text(199,49,15,sea,"OKRĄŻENIE");bold(202,71,29,cream,to_string(g.lap())+" / 2");
         }
-        for(auto& b:g.bots){auto p=map(road.at(b.s).p);panel(p.x-4,p.y-4,8,8,pink);}
-        V2 current=map(road.at(g.s).p);panel(current.x-8,current.y-8,16,16,dark);panel(current.x-5,current.y-5,10,10,mint);
-        panel(1091,668,294,94,dark,.93,21);
-        bold(1126,668,76,white,to_string(int(g.v*3.6f)));bold(1300,716,23,mint,"KM/H");
-        panel(1093,758,290*min(g.v/77.f,1.f),5,g.boost?gold:mint);
-        panel(44,685,303,76,dark,.94,16);
-        if(g.item)bold(72,706,24,gold,string("E    ")+powers[g.item],252);
-        else text(74,710,20,white,"?    Zbierz skrzynkę");
-        panel(59,638,232,37,g.horn?dark:mint,1,7);
-        bold(76,644,19,g.horn?white:dark,g.horn?"H   GĘŚ  /  "+to_string(int(ceil(g.horn)))+" s":"H   GĘŚ GOTOWA");
-        if(g.shield)bold(1107,616,23,mint,"IMMUNITET   "+to_string(int(ceil(g.shield)))+" s");
-        if(g.charge){panel(540,665,360,12,dark);panel(540,665,360*g.charge/1.7f,12,g.charge>.42?gold:mint);center(720,626,27,white,"DRIFT",240);}
-        if(g.toast){panel(491,123,448,48,dark,.88,10);center(720,131,25,gold,g.notice,420);}
+        float clockX=g.chase()?48.f:559.f,clockY=g.chase()?264.f:27.f;
+        panel(clockX,clockY,322,62,ink,.91);center(clockX+161,clockY+10,35,cream,timer(g.time),235);
+        float fraction=clamp(g.s/(g.laps*g.road.length),0.f,1.f);
+        panel(clockX,clockY+59,322,5,slate);panel(clockX,clockY+59,322*fraction,5,sea);
+        panel(1198,76,200,209,ink,.68);
+        mapView(g.road,V2{1297,175},151,cream,true);
+        if(g.job>=0){
+            int y=g.chase()?172:130;
+            panel(37,y,318,82,ink,.91);
+            text(58,y+10,18,lemon,g.chase()?"UCIECZKA Z BANKU":jobs[g.job]);
+            string goal=g.chase()?"Do mostu    "+to_string(int(max(0.f,g.road.length-g.s)))+" m":to_string(g.progress)+" / "+to_string(targets[g.job]);
+            if(g.job==0){
+                int secs=min(59,int(g.time));
+                goal+=g.progress==3?"    Do mety":string("    21:36:")+(secs<10?"0":"")+to_string(secs);
+            }
+            if(g.job==1)goal+="    Lądowania";
+            if(g.job==2){
+                bool near=false;
+                for(auto& gate:g.road.gates)if(gate.kind==Stop&&gate.taken<0&&abs(remainderf(gate.s-g.s,g.road.length))<30)near=true;
+                goal+=near?"    H   TERAZ!":"    Przystanki";
+            }
+            bold(58,y+38,23,cream,goal,278);
+        }
+        if(g.warning>0&&g.mode==Race){
+            panel(544,36,352,48,red,.95,9);
+            center(720,46,24,cream,abs(g.x-g.lane)<3.15f?"ZMIEŃ PAS!":"TRZYMAJ PAS",466);
+            for(int i=0;i<3;i++)panel(572+i*102,92,92,11,g.lane==(i-1)*5?red:sea);
+        }else if(g.toast){
+            if(g.job==0){panel(37,218,318,43,ink,.94);center(196,228,19,lemon,g.notice,292);}
+            else {float y=g.chase()?35:123;panel(491,y,448,48,ink,.9,10);center(720,y+8,25,lemon,g.notice,420);}
+        }
+        panel(1114,655,286,114,ink,.94);
+        bold(1139,654,76,cream,to_string(int(g.v*3.6f)));text(1315,704,19,sea,"km/h");
+        for(int i=0;i<24;i++)panel(1132+10.3f*i,745,8,11,g.v>i*3.2f?(g.boost?lemon:sea):slate,1,3);
+        panel(38,656,279,113,ink,.94);
+        if(g.item)bold(60,672,23,lemon,string("E    ")+powers[g.item],235);
+        else text(60,674,19,muted,g.chase()?"Łup na pokładzie":"?    Zbierz skrzynkę");
+        panel(56,710,241,1,muted,.36);
+        text(60,725,19,sea,g.chase()?"B    Spójrz w tył":g.horn?"H    Klakson za "+to_string(int(ceil(g.horn)))+" s":"H    Klakson gotowy");
+        if(g.shield)bold(1120,611,22,sea,"OSŁONA    "+to_string(int(ceil(g.shield)))+" s");
+        if(g.charge){panel(540,611,360,10,ink);panel(540,611,360*g.charge/1.7f,10,g.charge>.42?lemon:sea);}
         if(g.call>0){
-            panel(42,221,290,122,dark,.94,11);
-            bold(69,234,20,mint,"RADIO    /    "+to_string(int(ceil(g.call)))+" s");
-            text(67,272,18,white,"1     Kacper   /   Nitro");
-            text(67,305,18,white,"2     Iga   /   Immunitet");
+            panel(37,150,293,119,ink,.95);
+            bold(58,162,20,sea,"CENTRALA   /   "+to_string(int(ceil(g.call)))+" s");
+            text(58,198,18,cream,"1     Kacper   /   Nitro");
+            text(58,229,18,cream,"2     Iga   /   Immunitet");
         }
         if(g.count>0){
-            center(720,205,127,dark,to_string(int(ceil(g.count))),190);
-            center(716,198,127,gold,to_string(int(ceil(g.count))),190);
-            panel(351,580,735,58,dark,.9,11);
-            center(720,595,22,white,"W   GAZ     S   HAMULEC     A D   SKRĘT     SPACJA   DRIFT",685);
+            center(720,206,117,ink,to_string(int(ceil(g.count))),190);
+            center(716,199,117,lemon,to_string(int(ceil(g.count))),190);
+            panel(342,560,755,54,ink,.94,11);
+            center(720,574,21,cream,"W   GAZ     S   HAMULEC     A D   SKRĘT     SPACJA   POŚLIZG",708);
         }
         if(g.mode==Paused){
-            panel(-900,-900,3400,2900,dark,.72);
-            center(720,262,93,white,"PAUZA",700);
-            center(720,411,26,gold,"P   WZNÓW      R   RESTART      ESC   GARAŻ",800);
-            center(720,468,20,mint,"SPACJA   DRIFT       E   BONUS       H   KLAKSON",790);
+            panel(-900,-900,3400,2900,ink,.8);nav();
+            center(720,226,86,cream,"PAUZA",700);
+            panel(488,359,454,76,sea,1,13);center(720,379,31,ink,"P    WZNÓW",410);
+            center(720,485,25,lemon,"R    OD NOWA      ESC    GARAŻ",800);
+            center(720,554,19,cream,"SPACJA   POŚLIZG      E   BONUS      H   KLAKSON      T   RADIO      B   WIDOK W TYŁ",990);
         }
     }else{
         bool brief=g.mode==Brief;
-        panel(0,68,617,428,dark,.93,37);
-        text(62,108,20,mint,g.story?"OSTATNI KURS    /    AKT  0"+to_string(g.map+1):"SZYBKI WYŚCIG");
-        bold(56,154,62,white,brief?events[g.map]:g.won?(g.map==2&&g.story?"Słońce wraca!":"Cel osiągnięty!"):"Meta",512);
-        bold(60,253,32,gold,tracks[g.map]);
-        text(61,309,25,white,brief?goals[g.map]:"Miejsce  "+to_string(g.position)+"/6     "+timer(g.time));
-        text(62,353,19,mint,brief?"2 okrążenia    /    5 rywali":g.newBest?"Nowy rekord trasy!":"Rekord   "+timer(g.profile.best[g.map]));
-        panel(55,414,505,53,gold,1,10);
-        bold(84,424,25,dark,brief?"ENTER     RUSZAJ":g.story&&!g.won?"ENTER     SPRÓBUJ ZNOWU":g.story&&g.map<2?"ENTER     NASTĘPNY AKT":"ENTER     GARAŻ");
+        panel(38,103,549,416,ink,.94);panel(38,103,7,416,g.chase()?red:sea);
+        text(71,138,20,sea,g.job>=0?details[g.job]:g.story?"OSTATNI KURS    /    AKT  0"+to_string(g.map+1):"SZYBKI WYŚCIG");
+        bold(68,184,54,cream,brief?(g.job>=0?jobs[g.job]:events[g.map]):g.won?(g.chase()?"Wielka ucieczka!":"Cel osiągnięty!"):(g.chase()?"Dopadł cię!":"Spróbuj ponownie"),490);
+        bold(70,267,28,lemon,tracks[g.map]);
+        text(71,316,22,cream,brief?(g.job>=0?tasks[g.job]:goals[g.map]):(g.chase()?"Wytrzymałość   "+to_string(g.hull)+"/3":"Miejsce  "+to_string(g.position)+"/6")+"     "+timer(g.time),483);
+        string info=g.chase()?"E    8 sekund osłony     /     B    Widok w tył":g.job==2?"H    Klakson do 30 m od przystanku":g.job==0?"Start 21:36   /   Potem dowieź papier do mety":g.job>=0?"Zalicz cel i dojedź do mety":"2 okrążenia    /    5 rywali";
+        if(!brief)info=g.job>=0?(g.won?"Misja zaliczona":g.job==0&&g.time>=60?"Minęła 21:37":"Cel niezrealizowany"):g.newBest?"Nowy rekord trasy!":"Rekord   "+timer(p.best[g.map]);
+        text(71,358,19,sea,info,482);
+        panel(67,425,467,57,lemon,1,10);
+        bold(92,437,24,ink,brief?"ENTER     RUSZAJ":(g.story||g.job>=0)&&!g.won?"ENTER     SPRÓBUJ ZNOWU":g.story&&g.map<2?"ENTER     NASTĘPNY AKT":"ENTER     GARAŻ",420);
     }
-    if(g.radio>0&&g.talk>=0&&g.mode!=Paused){
+    if(g.captions&&g.radio>0&&g.talk>=0&&g.mode!=Paused){
         auto& l=speech[g.talk];
-        panel(355,697,728,85,dark,.96,14);
-        bold(390,705,17,mint,string("RADIO  /  ")+l.who);
-        text(388,734,22,white,l.line,667);
+        vector<string> rows;string line,words=l.line;
+        for(size_t i=0;i<words.size();){
+            size_t end=words.find(' ',i);string word=words.substr(i,end-i);
+            string next=line.empty()?word:line+" "+word;
+            if(label(0,0,20,cream,next,false,1500,true)>703&&!line.empty()){rows.push_back(line);line=word;}else line=next;
+            if(end==string::npos)break;
+            i=end+1;
+        }
+        rows.push_back(line);
+        float h=49+26*rows.size(),y=769-h;
+        panel(337,y,757,h,ink,.96);panel(337,y,4,h,sea);
+        bold(362,y+9,16,sea,l.who);
+        for(int i=0;i<int(rows.size());i++)text(362,y+34+26*i,20,cream,rows[i],704);
     }
     if(g.stats){
-        char b[100];snprintf(b,sizeof b,"%.0f FPS     %.1f ms     %s",g.fps,g.ms,g.sync?"SYNC":"FREE");
-        panel(1144,27,251,35,dark,.93,8);text(1165,34,17,mint,b,218);
+        char b[100];snprintf(b,sizeof b,"%.0f FPS     %.1f ms     %s",g.fps,g.ms,g.sync?"SYNCH.":"BEZ LIMITU");
+        panel(1112,33,285,34,ink,.95);text(1124,40,17,sea,b,260);
     }
-    if(g.mute)text(1017,36,15,white,"WYCISZONO");
+    if(g.mute)text(1130,10,14,cream,"WYCISZONO");
 }

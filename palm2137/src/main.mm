@@ -4,48 +4,51 @@
 #include <memory>
 
 struct Sound {
-    AVAudioPlayer* clips[40]={};
+    AVAudioPlayer* clips[100]={};
     int loop=-1,speaker=-1;bool paused=false;
     void load(int i,NSString* name,bool repeat=false){
         auto path=resource([NSString stringWithFormat:@"audio/%@.mp3",name]);
         NSError* error=nil;
         auto a=[[AVAudioPlayer alloc] initWithContentsOfURL:[NSURL fileURLWithPath:path] error:&error];
         if(!a)throw runtime_error(path.UTF8String);
-        a.numberOfLoops=repeat?-1:0;a.enableRate=(i==30);[a prepareToPlay];clips[i]=a;
+        a.numberOfLoops=repeat?-1:0;a.enableRate=(i==90);[a prepareToPlay];clips[i]=a;
     }
     Sound(){
-        for(int i=0;i<20;i++)load(i,[NSString stringWithFormat:@"%d",i]);
+        for(int i=0;i<int(size(speech));i++)load(i,[NSString stringWithFormat:@"%d",i]);
         NSArray* names=@[@"loot",@"goose",@"turbo",@"bonk",@"beep",@"jet",@"win",@"radio"];
-        for(int j=0;j<8;j++)load(20+j,names[j]);
-        load(30,@"motor",true);load(31,@"slide",true);load(32,@"sunset",true);load(33,@"night",true);
+        for(int j=0;j<8;j++)load(Loot+j,names[j]);
+        load(Reactor,@"reactor");load(Boom,@"boom");load(Alarm,@"alarm");
+        load(90,@"motor",true);load(91,@"slide",true);load(92,@"sunset",true);load(93,@"night",true);
     }
     void update(Game& g,bool active){
-        int next=g.mode!=Garage&&g.map==2?33:32;
+        int next=g.mode!=Garage&&g.map==2?93:92;
         bool off=g.mute||!active;
         if(next!=loop){if(loop>=0)[clips[loop] pause];loop=next;}
         if(off||g.mode==Paused){
             if(!paused){for(auto p:clips)[p pause];paused=true;}
             g.audio.clear();return;
         }
-        if(paused&&speaker>=0&&g.radio>0)[clips[speaker] play];
+        if(paused&&speaker>=0&&g.talk==speaker&&g.radio>0)[clips[speaker] play];
         paused=false;
         for(int i:g.audio){
-            if(i==99||i<20){
+            if(i==99||i<int(size(speech))){
                 if(speaker>=0)[clips[speaker] stop];
+                if(i==99)for(int j=Reactor;j<=Alarm;j++)[clips[j] stop];
                 speaker=-1;if(i==99)continue;
                 speaker=i;clips[Click].volume=.11;clips[Click].currentTime=0;[clips[Click] play];
             }
-            auto a=clips[i];a.currentTime=0;a.volume=i<20?.99f:i==Click?.14f:i==Win?.37f:.55f;[a play];
+            auto a=clips[i];a.currentTime=0;a.volume=i<int(size(speech))?.99f:i==Click?.14f:i==Win?.37f:i==Reactor?.089f:i==Boom?.36f:i==Alarm?.44f:.55f;[a play];
         }
         g.audio.clear();
         bool talking=speaker>=0&&clips[speaker].playing;
-        if(!clips[loop].playing)[clips[loop] play];
+        if(g.station==2)[clips[loop] pause];
+        else if(!clips[loop].playing)[clips[loop] play];
         clips[loop].volume=talking?.108f:.305f;
         bool drive=g.mode==Race;
-        auto engine=clips[30];engine.rate=clamp(.65f+g.v*.014f+fmodf(g.v,14.f)*.018f,.6f,1.98f);
-        engine.volume=talking?.16f:.32f;clips[31].volume=.19;
-        for(int j=30;j<=31;j++){
-            if(drive&&(j==30||g.charge>0)){if(!clips[j].playing)[clips[j] play];}
+        auto engine=clips[90];engine.rate=clamp(.65f+g.v*.014f+fmodf(g.v,14.f)*.018f,.6f,1.98f);
+        engine.volume=talking?.16f:.32f;clips[91].volume=.19;
+        for(int j=90;j<=91;j++){
+            if(drive&&(j==90||g.charge>0)){if(!clips[j].playing)[clips[j] play];}
             else if(clips[j].playing)[clips[j] pause];
         }
     }
@@ -54,8 +57,16 @@ static void profile(Game& g,bool save){
     NSUserDefaults* prefs=NSUserDefaults.standardUserDefaults;
     if(save){
         [prefs setObject:[NSData dataWithBytes:&g.profile length:sizeof(Profile)] forKey:@"profile1"];
+        Settings prefs2=g;
+        [prefs setObject:[NSData dataWithBytes:&prefs2 length:sizeof prefs2] forKey:@"preferences2"];
         g.dirty=false;
     }else{
+        NSData* config=[prefs dataForKey:@"preferences2"];
+        if(config.length==sizeof(Settings)){
+            Settings opt;[config getBytes:&opt length:sizeof opt];
+            if(unsigned(opt.level)<3&&unsigned(opt.sensitivity)<3&&unsigned(opt.station)<3)
+                static_cast<Settings&>(g)=opt;
+        }
         NSData* d=[prefs dataForKey:@"profile1"];
         if(d.length==sizeof(Profile)){
             Profile p;[d getBytes:&p length:sizeof p];
@@ -63,7 +74,9 @@ static void profile(Game& g,bool save){
         }
     }
 }
+#include "checks.hpp"
 static void tests(Renderer& r){
+    mechanics(r);
     Game g;g.stats=false;
     for(int i=0;i<4;i++){g.profile.car=i;r.capture(g,"model"+to_string(i));}
     g.profile.car=0;g.orbit=-1.43;r.capture(g,"wagon-rear");
@@ -89,8 +102,8 @@ static void tests(Renderer& r){
             race.held[13]=true;
             int taxi=(car==1);for(auto b:race.bots)taxi+=b.car==1;assert(taxi==1);
             for(int j=0;j<120*180&&race.mode==Race;j++){
-                float curve=race.road.at(race.s+13).bend;
-                float steer=clamp(curve*race.v*.51f-race.x*.137f-race.slip*.069f,-1.f,1.f);
+                float curve=race.road.at(race.s+race.v*.12f).bend;
+                float steer=clamp((curve*race.v-race.yaw*4.f-race.x*.12f)/cars[car].turn,-1.f,1.f);
                 race.held[0]=steer<race.input-.04f;race.held[2]=steer>race.input+.04f;
                 if(race.item)race.key(14);
                 if(!race.horn&&race.position>1)race.key(4);
@@ -108,7 +121,7 @@ static void tests(Renderer& r){
     puts("PASS: garage, story, 12 races, collisions, pickups, horn, drift, Metal and audio");
 }
 static int play(Renderer& renderer,Sound& sound){
-    Game g;profile(g,false);
+    Game g;profile(g,false);g.rng.seed(random_device{}());
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
     [NSApp finishLaunching];
     NSRect screen=NSScreen.mainScreen.visibleFrame;
@@ -140,14 +153,11 @@ static int play(Renderer& renderer,Sound& sound){
                     continue;
                 }
                 g.held[k]=true;g.key(k);
-            }else if(e.type==NSEventTypeLeftMouseDown&&g.mode==Garage){
+            }else if(e.type==NSEventTypeLeftMouseDown&&(g.mode==Garage||g.mode==Paused)){
                 NSPoint p=[view convertPoint:e.locationInWindow fromView:nil];NSSize b=view.bounds.size;
                 float scale=min(b.width/1440.,b.height/810.);
                 float x=(p.x-b.width/2)/scale+720,y=(b.height/2-p.y)/scale+405;
-                if(x>970&&x<1390&&y>660&&y<748)g.key(36);
-                else if(x>50&&x<942&&y>660&&y<748)g.key(48);
-                else if(x>60&&x<355&&y>=565&&y<=603){g.profile.paint=clamp(int((x-60)/42),0,6);g.dirty=true;g.sound(Click);}
-                else if(x>44&&x<485&&y>317&&y<433)g.key(2);
+                if(y>=0&&y<810)g.click(x,y);
                 else [NSApp sendEvent:e];
             }else [NSApp sendEvent:e];
         }

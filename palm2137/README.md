@@ -12,6 +12,10 @@ Otwórz **Palm Panic 2137.app**. Aplikacja zawiera modele i nagrania. Po zbudowa
 | A / D lub strzałki w bok | Wybierz auto lub skręć |
 | J / L | Obróć auto w garażu |
 | C / R w garażu | Zmień lakier lub kolor felg |
+| K / G / O | Dziennik misji, mapy lub ustawienia. W trakcie wyścigu zatrzymują grę |
+| W S / A D / Enter | Nawiguj w menu, zmieniaj ustawienia i zatwierdzaj wybór |
+| T | Przełącz Falę 21:37, samą muzykę lub wyłącz radio |
+| B | Przytrzymaj, żeby spojrzeć do tyłu |
 | Tab | Przełącz fabułę i szybki wyścig |
 | W / S w garażu | Wybierz trasę szybkiego wyścigu |
 | W / S lub strzałki góra i dół | Gaz i hamulec |
@@ -24,7 +28,24 @@ Otwórz **Palm Panic 2137.app**. Aplikacja zawiera modele i nagrania. Po zbudowa
 | M / F / V | Dźwięk, licznik FPS z czasem klatki, VSync |
 | Q | Zamknij grę |
 
-Każdy wyścig ma dwa okrążenia i pięciu komputerowych przeciwników. W porcie wystarczy podium, na lotnisku liczą się pierwsze dwa miejsca, na Neonowej Mili wygrywa tylko pierwszy. Gra zapisuje lokalnie następny akt, czasy i ustawienia auta. Po finale można ponownie rozegrać historię. Przy wyborze auta zmieniony lakier pozostaje aktywny. Pierwsza próbka przywraca fabryczny kolor.
+Zwykły wyścig ma dwa okrążenia i pięciu komputerowych przeciwników. W porcie wystarczy podium, na lotnisku liczą się pierwsze dwa miejsca, na Neonowej Mili wygrywa tylko pierwszy. Gra zapisuje lokalnie następny akt, czasy i ustawienia auta. Po finale można ponownie rozegrać historię. Przy wyborze auta zmieniony lakier pozostaje aktywny. Pierwsza próbka przywraca fabryczny kolor.
+
+## Zlecenia w dzienniku
+
+W garażu naciśnij K. Wybierz misję klawiszami W i S, zatwierdź Enterem, wybierz auto i naciśnij Enter, żeby otworzyć odprawę. Menu działa też z myszą. W trakcie jazdy możesz sprawdzić dziennik bez utraty postępów. Zamknij go klawiszem Esc i wróć na trasę klawiszem P.
+
+- **Papier na 21:37**. Muzeum otwiera wystawę „Jan Paweł II w obiektywie”. Zbierz trzy rolki przed 21:37, a potem dowieź je do mety. Na zebranie masz minutę od startu.
+- **Próba podwozia**. Na lotnisku wyląduj po dwóch skokach z różowych ramp.
+- **Trzy krótkie**. Na Neonowej Mili zatrąb klawiszem H w odległości do 30 metrów od trzech różnych żółtych przystanków.
+- **George Droid**. Po napadzie na Bank Laguny wywieź łup na drugi koniec mostu. Mech ma trzy fazy pościgu. Zjedź z czerwonego pasa przed uderzeniem. Udany unik daje chwilowe przyspieszenie. Masz trzy punkty wytrzymałości i jedną ośmiosekundową osłonę pod E. Jeśli mech cię dogoni, pościg się kończy.
+
+Pierwsze trzy zlecenia wymagają dojechania do mety po dwóch okrążeniach. Miejsce nie ma znaczenia. Ukończone zlecenia zapisują się niezależnie od kampanii.
+
+## Prowadzenie i radio
+
+Auto trzyma kierunek w przestrzeni. Na zakręcie trzeba skręcić. Puść gaz przed ciasnym łukiem, prowadź krótkimi naciśnięciami i wyprostuj tor jazdy przed rampą. W ustawieniach są trzy poziomy czułości i trzy poziomy rywali. Wyrównywanie tempa płynnie zmienia prędkość rywali w zależności od przewagi w metrach. Nie zmienia pozycji samochodów.
+
+Na Fali 21:37 prezenter miesza wiadomości, ogłoszenia i absurdalne reklamy z muzyką. Dziesięć wejść jest losowanych bez powtórzeń do wyczerpania puli. Dialogi ekipy są niezależne od radia. W pościgu pierwszeństwo ma komunikacja z ekipą.
 
 ## Modele
 
@@ -32,12 +53,12 @@ Auta mają stylizowane proporcje. Dla białej taksówki punktem odniesienia był
 
 ## Projekt
 
-Kod rozgrywki, tras i interfejsu korzysta z C++20. Warstwa Objective-C++ obsługuje Cocoa, AVFoundation, CoreText i Metal. Metal kompiluje shadery w trakcie uruchamiania. Symulacja działa w stałym kroku 120 Hz z asystą prowadzenia wzdłuż drogi. To zręcznościowe wyścigi na zamkniętych torach. Dialogi są nagrane wcześniej i reagują na zdarzenia w grze.
+Kod rozgrywki, tras i interfejsu korzysta z C++20. Warstwa Objective-C++ obsługuje Cocoa, AVFoundation, CoreText i Metal. Metal kompiluje shadery w trakcie uruchamiania. Symulacja działa w stałym kroku 120 Hz. Zderzenia uwzględniają orientację auta, masę, prędkość względną i wysokość nad asfaltem. To zręcznościowe wyścigi na zamkniętych torach. Dialogi są nagrane wcześniej i reagują na zdarzenia w grze.
 
 Z tego folderu na Macu Apple Silicon z Xcode możesz wykonać poniższe polecenia.
 
 - `make run` buduje aplikację i ją otwiera. Korzysta z modeli w assets, nowych nagrań ElevenLabs w voices oraz dźwięków pierwszej części w ../audio.
-- `make check` uruchamia testy rozgrywki i renderowania Metal. Zrzuty gry zapisują się w build. Test używa osobnego stanu i nie zmienia postępów użytkownika.
+- `make check` uruchamia testy fizyki, misji, radia, 12 wyścigów i renderowania Metal. Zrzuty gry zapisują się w build. Test używa osobnego stanu i nie zmienia postępów użytkownika.
 - `make inspect` uruchamia Blendera, renderuje zestaw 12 ujęć oraz zbliżenie kierowcy w build.
 - `make models` generuje z art/garage.py nową scenę art/PalmGarage.blend i pliki siatek. Nadpisuje scenę, więc przed ponownym generowaniem zachowaj osobną kopię ręcznych zmian w Blenderze.
 
