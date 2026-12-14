@@ -20,10 +20,20 @@ void Scene::city(const Game& g){
             place(Coconut,i*track.step,i%24?11:-11,track.nodes[i].p.y-3,i,1.45f);
         return;
     }
+    if(g.map==0||g.map==2){
+        for(int j=0;j<26;j++){
+            float d=j%2?1.f:-1.f;
+            float s=wrap(j*track.length/26+g.t*d*16,track.length);
+            float gap=remainderf(s-g.s,track.length);
+            if(gap< -38||gap>147)continue;
+            M pose=track.at(s).pose(17+d*1.86f,-1.62f);
+            car(j%4,paints[j%6],mul(pose,turn(d>0?0:PiF)),16*g.t,0,0);
+        }
+    }
     if(g.map==0){
         for(int i:{44,182,353,418,508,592}){
             float d=i==182||i==418?1.f:-1.f;
-            place(Hotel,i*track.step,22*d,track.nodes[i].p.y-1.6f,-d*1.14f,.92f);
+            place(Hotel,i*track.step,(d>0?30:22)*d,track.nodes[i].p.y-1.6f,-d*1.14f,.92f);
         }
         for(int i:{34,59,311,457}){
             float side=i==59?-1:1;
@@ -41,14 +51,14 @@ void Scene::city(const Game& g){
     }else{
         for(int i:{39,105,182,240,337,420,505,581}){
             float side=i%2?1.f:-1.f;
-            if(!g.chase())place(Cinema,i*track.step,side*22.2f,track.nodes[i].p.y-1.36f,-side*1.14f);
-            place(Spire,i*track.step,-side*26.7f,track.nodes[i].p.y-4,.24f,1.f);
+            if(!g.chase())place(Cinema,i*track.step,side*(side>0?32.f:22.2f),track.nodes[i].p.y-1.36f,-side*1.14f);
+            place(Spire,i*track.step,-side*(side<0?32.f:26.7f),track.nodes[i].p.y-4,.24f,1.f);
         }
     }
     if(g.map!=1)for(int i=6;i<Track::N;i+=16){
         float side=i%32==6?-1.f:1.f;
         if(g.map==0&&side<0&&i>=120&&i<300)continue;
-        place(Coconut,i*track.step,side*12.7f,track.nodes[i].p.y-.41f,i*.43f,.93f+.13f*sinf(i));
+        place(Coconut,i*track.step,side*11.74f,track.nodes[i].p.y-.41f,i*.43f,.93f+.13f*sinf(i));
     }
 }
 

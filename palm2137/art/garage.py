@@ -298,7 +298,7 @@ def export(col):
                 n=(normal@m.corner_normals[loop].vector).normalized()
                 payload=ob['rgb']
                 material=ob['kind']
-                if material in (13,14,15):
+                if material in (13,14,15,16,17):
                     material|=m.attributes['temple'].data[m.loops[loop].vertex_index].value<<8
                     uv=m.uv_layers['PortraitUV'].data[loop].uv
                     payload=round(max(0,min(1,uv.x))*65535) | (round(max(0,min(1,uv.y))*65535)<<16)

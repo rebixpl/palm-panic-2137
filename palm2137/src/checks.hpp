@@ -51,11 +51,58 @@ static void patrolChecks(Renderer& r){
         assert(g.hit&&g.hidden==Game::hideTime&&g.covered());
     }
 }
+static void flightTest(Renderer& r){
+    Game g;g.stats=false;
+    constexpr float dt=1.f/120;
+    g.key(40);g.key(13);assert(g.cursor==8);r.capture(g,"flightMenu");
+    g.key(36);g.key(36);assert(g.job==7&&g.map==9);
+    auto move=[&](V d){
+        g.held[0]=d.x<-.09f;g.held[2]=d.x>.09f;
+        g.held[13]=d.z<-.09f;g.held[1]=d.z>.09f;
+    };
+    auto walkToGoal=[&](){
+        int map=g.map;
+        for(int i=0;i<800&&g.map==map;i++){
+            V d=g.chapterGoal()-g.foot;
+            if(simd_length(d)<.91f)break;
+            move(d);g.tick(dt);
+        }
+        move(V{});
+        assert(g.map!=map||simd_distance(g.foot,g.chapterGoal())<1);
+    };
+    r.capture(g,"apron");walkToGoal();g.key(14);assert(g.phase==3);r.capture(g,"seats");g.key(36);assert(g.phase==1);
+    for(int i=0;i<1300;i++)g.tick(dt);
+    assert(g.progress==0&&g.s<150); // missed the first ring, runway reset
+    bool outside=false,cabin=false;
+    for(int i=0;i<3800&&g.phase==1;i++){
+        V gate=g.chapterGoal();
+        move(V{gate.x-g.x,0,g.air-gate.y});
+        g.tick(dt);
+        if(!outside&&g.s>431){r.capture(g,"flight");outside=true;}
+        if(!cabin&&g.s>700){g.key(8);r.capture(g,"deck");g.key(8);cabin=true;}
+    }
+    move(V{});assert(g.phase==2&&g.progress==4&&outside&&cabin);
+    for(int i=0;i<660;i++){g.tick(dt);if(i==266)r.capture(g,"collapse");if(i==510)r.capture(g,"hatch");}
+    assert(g.map==10);r.capture(g,"lab");walkToGoal();g.key(14);assert(g.phase==1);
+    g.key(20);assert(!g.progress);g.key(19);g.key(18);r.capture(g,"sam");
+    g.key(20);g.key(26);assert(g.phase==2);r.capture(g,"portal");walkToGoal();
+    assert(g.map==11);r.capture(g,"blocks");
+    for(int j=0;j<3;j++){walkToGoal();g.key(14);}
+    assert(g.phase==1);walkToGoal();r.capture(g,"papa");g.key(14);assert(g.phase==2);
+    for(int j=0;j<3;j++){
+        for(int i=0;i<410;i++)g.tick(dt);
+        if(j==2)r.capture(g,"bakery");
+        g.key(14);if(j<2)g.key(49);
+    }
+    assert(g.won&&g.ovens==3&&g.coins>=21&&(g.done&128));g.key(36);assert(g.mode==Garage);
+    puts("PASS: Flight 2137, rings, console, portal, seals, succession and bakery");
+}
 static void mechanics(Renderer& r){
+    flightTest(r);
     sideEntries(r);patrolChecks(r);
     constexpr float dt=1.f/120;
     {
-        Game boat;boat.stats=false;boat.key(40);boat.key(13);boat.key(13);boat.key(13);
+        Game boat;boat.stats=false;boat.key(40);for(int i=0;i<4;i++)boat.key(13);
         assert(boat.cursor==5);r.capture(boat,"islandJobs");boat.key(36);
         assert(boat.job==4);r.capture(boat,"islandHome");boat.start(true);
         assert(boat.mode==Brief&&boat.sailing());r.capture(boat,"marina");

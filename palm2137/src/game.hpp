@@ -57,10 +57,10 @@ inline float rampY(float u){return rampHeight*u*u*(1.65f-.65f*u);}
 inline float rampSlope(float u){return rampHeight/rampLength*u*(3.3f-1.95f*u);}
 enum Page {Home,MapPage,Jobs,Options};
 constexpr const char* stations[]={"Fala 21:37","Sama muzyka","Wyłączone"};
-constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie","George Droid","Kurs bez paragonu","Diddy Oil Party","Epstein Files"};
-constexpr const char* tasks[]={"Zbierz 3 rolki w 60 sekund","Wyląduj po 2 skokach z ramp","Zatrąb przy 3 żółtych przystankach","Wywieź łup i unikaj czerwonych pasów","Dopłyń na wyspę i wygraj wyścig","Rozkręć imprezę i uratuj Jeffreya","Zabierz akta i wróć do Vice City"};
-constexpr const char* details[]={"Jan Paweł II w obiektywie","Licencja pilota zastępczego","Janek ma trzy kursy naraz","Napad na Bank Laguny","Wyspa Epsteina   /   Amfibia","DJ Hawking   /   Dwie misje","Lochy   /   Ucieczka"};
-constexpr const int targets[]={3,2,3,1,1,2,3};
+constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie","George Droid","Kurs bez paragonu","Diddy Oil Party","Epstein Files","Lot 2137"};
+constexpr const char* tasks[]={"Zbierz 3 rolki w 60 sekund","Wyląduj po 2 skokach z ramp","Zatrąb przy 3 żółtych przystankach","Wywieź łup i unikaj czerwonych pasów","Dopłyń na wyspę i wygraj wyścig","Rozkręć imprezę i uratuj Jeffreya","Zabierz akta i wróć do Vice City","Przejmij odrzutowiec i zdobądź Astrę 7"};
+constexpr const char* details[]={"Jan Paweł II w obiektywie","Licencja pilota zastępczego","Janek ma trzy kursy naraz","Napad na Bank Laguny","Wyspa Epsteina   /   Amfibia","DJ Hawking   /   Dwie misje","Lochy   /   Ucieczka","Vice City   /   Tron i kremówki"};
+constexpr const int targets[]={3,2,3,1,1,2,3,4};
 constexpr int dj=44, optionCount=8;
 struct Settings {
     int level=1,sensitivity=1,station=0,done=0;
@@ -89,7 +89,7 @@ struct Game : Settings {
     float nextDJ=0;
     bool flying=false,cockpit=false;
     bool flyover()const{return map==3&&count>3&&mode==Race;}
-    bool inside()const{return !walking()&&cockpit&&!flyover()&&(mode==Race||mode==Paused)&&!held[11]&&!(chase()&&count>1.3f);}
+    bool inside()const{return !astra()&&!walking()&&cockpit&&!flyover()&&(mode==Race||mode==Paused)&&!held[11]&&!(chase()&&count>1.3f);}
     float rpm=850,load=0,shift=0,landing=0,pop=0,steerRate=0;
     float exhaustPulse()const{
         if(flying||ramp>=0||landing>0||pop<.19f)return 0;
@@ -104,7 +104,7 @@ struct Game : Settings {
     vector<int> playlist;
     array<int,size(speech)> played{};
     int serial=1;
-    int route()const{return job>=4?3:job>=0?min(job,2):story?profile.stage:profile.map;}
+    int route()const{return job==7?1:job>=4?3:job>=0?min(job,2):story?profile.stage:profile.map;}
     void click(float x,float y);
     void setting(int d);
     void chatter(initializer_list<int> ids,bool force=false);
@@ -114,6 +114,16 @@ struct Game : Settings {
     void rivals(float dt);
     void collide();
     bool sailing()const{return map==4||map==7;}
+    bool astra()const{return map>=9&&map<=11;}
+    static constexpr V rings[]={{-23,42,-370},{43,75,-620},{-39,58,-850},{0,76,-1110}};
+    static constexpr V seals[]={{-6,0,3},{6,0,0},{-4,0,-4}};
+    static constexpr int code[]={2,1,3,7};
+    int ovens=1,stock=0,coins=0;
+    float bake=0;
+    void chapter(int id);
+    void chapterTick(float dt);
+    void chapterKey(int key);
+    V chapterGoal()const;
     bool walking()const{return map==5||map==6||map==8;}
     bool intro()const{return map==5&&sceneTime<10;}
     float sceneTime=0,walkAngle=0,stride=0,spray=0,hidden=0;

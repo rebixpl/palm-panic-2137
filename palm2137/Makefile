@@ -43,3 +43,7 @@ party:
 inspect-heads:
 	mkdir -p build
 	"$(BLENDER)" -b art/Party.blend --python-exit-code 1 --python art/inspect_heads.py
+
+.PHONY: astra
+astra:
+	"$(BLENDER)" -b --factory-startup --python-exit-code 1 --python art/astra.py

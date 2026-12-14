@@ -49,10 +49,10 @@ struct Sound {
         load(Disco,@"disco",true);load(Squirt,@"squirt");load(Files,@"file");load(Surf,@"surf",true);
     }
     void update(Game& g,bool active){
-        int next=g.mode==Garage?Sunset:g.map==5?Disco:g.map==2||g.map>=6?Night:Sunset;
+        int next=g.mode==Garage?Sunset:g.map==5||g.map==11?Disco:g.map==9?Sunset:g.map==2||g.map>=6?Night:Sunset;
         bool off=g.mute||!active;
         if(next!=loop){if(loop>=0)[clips[loop] pause];loop=next;}
-        controls->set(g,!off&&!g.walking(),g.radio>0);
+        controls->set(g,!off&&!g.walking()&&!g.astra(),g.radio>0);
         if(off||g.mode==Paused){
             if(!paused){for(auto p:clips)[p pause];paused=true;}
             g.audio.clear();return;

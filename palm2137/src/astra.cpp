@@ -1,0 +1,396 @@
+#include "geometry.hpp"
+#include "ui.hpp"
+
+void Game::chapter(int id){
+    map=id;mode=Race;phase=progress=0;
+    s=v=x=air=pitch=input=sceneTime=toast=radio=count=0;
+    talk=-1;stride=0;walkAngle=PiF;foot=id==9?V{-13,0,-8}:V{0,0,7};
+    ovens=1;stock=coins=0;bake=0;
+    sound(99);sound(id==9?Click:Reactor);
+}
+V Game::chapterGoal()const{
+    if(map==9)return phase?rings[min(progress,3)]:V{-3.8,0,-12};
+    if(map==10)return phase==2?V{6,0,-4}:V{0,0,-2};
+    return phase==0?seals[min(progress,2)]:phase==1?V{0,0,-5}:V{6,0,4};
+}
+void Game::chapterKey(int k){
+    if(map==9&&phase==3&&(k==36||k==76)){
+        phase=1;sceneTime=0;sound(Jet);return;
+    }
+    if(map==10&&phase==1){
+        int n=k==18?1:k==19?2:k==20?3:k==26?7:0;
+        if(!n)return;
+        if(n!=code[progress]){progress=0;sound(Click);note("BŁĘDNY IMPULS   /   SPRÓBUJ OD NOWA");return;}
+        sound(Loot);toast=0;
+        if(++progress==4){phase=2;sceneTime=0;sound(Reactor);}
+        return;
+    }
+    if(map==11&&phase==2){
+        if(k==49&&ovens<3){
+            if(coins<ovens*4){note("BRAKUJE MONET NA PIEC");return;}
+            coins-=ovens*4;ovens++;sound(Loot);
+        }
+        if(k==14&&stock){
+            coins+=stock*2;stock=0;sound(Files);
+            if(ovens==3&&coins>=21){finish(true);}
+        }
+        return;
+    }
+    if(k!=14||phase==2||(map==9&&phase))return;
+    if(simd_distance(foot,chapterGoal())>1.95f){note("PODEJDŹ DO ZŁOTEGO OKRĘGU");return;}
+    toast=0;sceneTime=0;sound(Loot);
+    if(map==9){phase=3;air=7.15f;}
+    else if(map==10){phase=1;sound(Files);}
+    else if(phase==0){if(++progress==3)phase=1;}
+    else {phase=2;sound(Win);}
+}
+void Game::chapterTick(float dt){
+    sceneTime+=dt;time+=dt;
+    if(map==9&&phase==3){if(sceneTime>=7.8f)chapterKey(36);return;}
+    if(map==9&&phase==2){if(sceneTime>=5.2f)chapter(10);return;}
+    if(map==10&&phase==1)return;
+    if(map==11&&phase==2){
+        bake+=dt*ovens;
+        if(bake>=1){bake-=1;stock=min(stock+1,12);}
+        return;
+    }
+    float dx=float(held[2]||held[124])-float(held[0]||held[123]);
+    float dz=float(held[1]||held[125])-float(held[13]||held[126]);
+    if(map==9&&phase==1){
+        v=approach(v,held[49]?76.f:49.f,dt*16);
+        s+=dt*v;
+        input=approach(input,dx,dt*3.4f);
+        pitch=approach(pitch,s>100?-dz:0.f,dt*3.8f);
+        x=clamp(x+input*dt*30.f,s<185?-9.f:-85.f,s<185?9.f:85.f);
+        air=clamp(air+pitch*dt*22.f,7.15f+smooth((s-100)/175)*18,128.f);
+        V gate=rings[progress];
+        if(s>=-gate.z){
+            if(hypotf(x-gate.x,air-gate.y)>26){
+                V prev=progress?rings[progress-1]:V{0,7.15,0};
+                s=-prev.z;air=prev.y;x=prev.x;input=pitch=0;v=progress?49:0;
+                note("POZA BRAMKĄ   /   POWTÓRKA ODCINKA");sound(Click);
+            }else{
+                sound(Loot);
+                if(++progress==4){phase=2;sceneTime=0;sound(Boom);}
+            }
+        }
+        return;
+    }
+    V move={dx,0,dz};
+    if(dx||dz){
+        walkAngle=atan2f(dx,dz);
+        float step=dt*(held[49]?8:5);
+        foot+=norm(move)*step;stride+=step*2.7f;
+        foot.x=clamp(foot.x,map==9?-16.f:-8.f,map==9?-3.3f:8.f);
+        foot.z=clamp(foot.z,map==9?-17.f:map==10?-5.f:-6.f,9.f);
+        if(map==10&&abs(foot.x)<2.1f)foot.z=max(foot.z,-2.52f);
+    }
+    if(map==10&&phase==2&&simd_distance(foot,chapterGoal())<1.6f)chapter(11);
+}
+
+void UI::chapter(const Game& g){
+    constexpr int ink=0x091426;
+    bool flight=g.map==9,lab=g.map==10;
+    auto sub=[&](string who,string line){
+        if(!g.captions)return;
+        panel(258,673,924,93,ink,.94);panel(258,673,5,93,mint);
+        bold(283,684,18,mint,who);text(283,715,24,white,line,865);
+    };
+    float t=g.sceneTime;
+    if(g.mode==Results){
+        panel(55,145,550,274,ink,.96);bold(84,173,21,gold,"WADOWICE 2137   /   EPILOG");
+        bold(82,211,45,white,"Habemus biznes!",494);
+        text(85,282,22,mint,"3 piece   /   "+to_string(g.coins)+" monet   /   Vice City");
+        bold(85,351,22,white,"ENTER    GARAŻ");return;
+    }
+    string goal=flight?"E    Ukradnij samolot przy drzwiach":lab?"E    Podłącz się do superkomputera":"E    Zdejmij pieczęć   "+to_string(g.progress)+" / 3";
+    string controls="WASD    Ruch     /     SPACJA    Bieg";
+    if(flight&&g.phase==3){
+        panel(0,0,1440,83,ink);panel(0,766,1440,55,ink);
+        bold(60,29,21,mint,"VICE AIR    /    RZĄD 9    /    ENTER POMIŃ");
+        if(t<4)sub("OMAR   /   9A","Prosiłem o Porsche 911. Wypożyczalnia dała mi miejsce 9 i bramkę 11.");
+        else sub("SAMI   /   9B","Spójrz na skrzydło. Przynajmniej spojler masz w cenie.");
+        return;
+    }
+    if(flight&&g.phase==1){
+        V mark=g.chapterGoal();
+        goal="Portal    "+to_string(g.progress+1)+" / 4      "+to_string(int(-mark.z-g.s))+" m";
+        controls="A D   Skręt     W S   Wysokość     C   Kamera     Spacja   Gaz";
+        panel(46,512,263,128,ink,.94);
+        bold(64,528,24,white,to_string(int(g.v*3.6))+" km/h     "+to_string(int(g.air))+" m");
+        float dx=mark.x-g.x,dy=mark.y-g.air;
+        text(64,569,20,mint,abs(dx)<6?"Kurs OK":string(dx>0?"W prawo   ":"W lewo   ")+to_string(int(abs(dx)))+" m");
+        text(64,599,20,gold,abs(dy)<6?"Pułap OK":string(dy>0?"W górę   ":"W dół   ")+to_string(int(abs(dy)))+" m");
+        if(t<4)sub("SAMI","Startujemy! Powiedz, że nasz pilot już kiedyś latał.");
+        else if(t<8)sub("OMAR","Tak. Z klatki na klatkę. Rozwoził kebaby.");
+        else if(t<13)sub("OMAR","A pilot? On właśnie szuka sprzęgła.");
+        else if(t<18)sub("SAMI","Dwie wieże, jeden portal. Jak wjedziemy w chmurę, Sam naliczy abonament.");
+    }else if(flight&&g.phase==2){
+        sub("ASTRA 7","Błąd synchronizacji. Obie wieże zwinięto do jednego pliku ZIP.");return;
+    }else if(flight)sub("JANEK","W apce zaznaczyłeś XL. Większego już na lotnisku nie było.");
+    else if(lab&&g.phase==1){
+        goal="Skopiuj GPT Astra 7";controls="Naciśnij cyfry w kolejności od lewej";
+        panel(425,481,590,158,ink,.96);center(720,499,21,mint,"OPENAI   /   MAGISTRALA CZASU",530);
+        for(int i=0;i<4;i++){
+            int c=i<g.progress?mint:i==g.progress?gold:white;
+            panel(469+130*i,544,110,73,c,.17);
+            center(524+130*i,552,43,c,to_string(Game::code[i]),100);
+        }
+        sub("SAM ALTMAN","To nie PIN. To jedyna godzina, o której serwer ma wolny termin.");
+    }else if(lab&&g.phase==2){
+        goal="Wejdź w portal po prawej";
+        sub("GPT ASTRA 7","Kopia gotowa. Wybrany folder docelowy to Wadowice. Rok 2137.");
+    }else if(lab)sub("SAM ALTMAN","Witaj pod Vice City. Jakim cudem przeszedłeś przez mój ekran blokady?");
+    else if(g.phase==0)sub("JAN PAWEŁ II","Od stu lat co minutę wybija 21:37. Zdejmij trzy pieczęcie z dzwonów!");
+    else if(g.phase==1){
+        goal="E    Przyjmij tiarę od Jana Pawła II";
+        sub("JAN PAWEŁ II","Cisza! Wreszcie. Teraz ty jesteś papieżem. Poprowadzisz też cukiernię?");
+    }else{
+        goal="Papież   /   Uruchom 3 piece i uzbieraj 21 monet";
+        controls="E    Sprzedaj partię     /     SPACJA    Dokup piec";
+        panel(44,415,395,210,ink,.95);bold(65,433,24,gold,"KREMÓWKI    /    VICE CITY");
+        text(66,482,23,white,"Piece   "+to_string(g.ovens)+" / 3      Monety   "+to_string(g.coins));
+        text(66,520,21,mint,"Gotowe   "+to_string(g.stock)+" / 12      Sztuka   2 monety");
+        panel(66,557,340,7,0x39435f);panel(66,557,340*g.stock/12,7,mint);
+        text(66,578,20,white,g.ovens<3?"Następny piec   "+to_string(g.ovens*4)+" monet":"Pełna moc produkcji");
+        if(t<4)sub("TY   /   NOWY PAPIEŻ","Jeszcze jak! Tylko czemu na fakturze jest napisane Ecstasy?");
+        else sub("JANEK","Bo te kremówki to ecstasy. A ja przez pół miasta wiozłem je w torbie termicznej.");
+    }
+    panel(42,36,534,107,ink,.94);panel(42,36,6,107,gold);
+    bold(66,49,20,mint,flight?"09   /   VICE CITY    +    LOT 2137":lab?"09   /   BAZA ALTMANA    - 37":"09   /   WADOWICE    +    2137");
+    text(66,88,24,white,goal,485);
+    panel(602,39,488,52,ink,.92);text(618,53,18,white,controls,455);
+    if(g.toast){panel(471,157,498,49,ink,.95);center(720,168,19,gold,g.notice,475);}
+}
+
+namespace {
+constexpr int ivory=0xfff1cf,cyan=0x44efd7,rose=0xff3876,navy=0x152338,amber=0xffb420;
+constexpr float avenue=-420;
+}
+void Mesh::district(int map){
+    if(map==9){
+        // Airport peninsula and separate waterfront blocks. The canal passes below the viaduct.
+        box(V{0,.85,-110},V{720,2.1,445},0x577060);
+        box(V{0,1.94,-112},V{58,.12,410},0x3e4253);
+        box(V{-81,1.94,-45},V{108,.115,230},0x8c8f99);
+        for(int i=-31;i<8;i++){
+            float z=i*10.f;
+            box(V{0,2.025,z},V{.55,.03,5},ivory);
+            for(float d:{-1.f,1.f}){
+                box(V{27*d,2.04,z},V{.25,.04,10},ivory);
+                box(V{28*d,2.16,z},V{.47,.31,.47},i< -26?rose:cyan,2);
+                if(i%6==0)for(int j=0;j<4;j++)box(V{d*(10+2.f*j),2.05,z},V{1.15,.04,6},ivory);
+            }
+        }
+        for(int i=0;i<10;i++){
+            float z=avenue-84*i;
+            if(i==4)continue;
+            box(V{0,.77,z},V{864,2.4,84},0x577060);
+            box(V{0,2,z+34},V{864,.17,14},0x3e4253);
+            for(int j=-41;j<42;j++)box(V{j*10.f,2.1,z+34},V{5,.04,.22},ivory);
+            for(int j=-5;j<=5;j++){
+                if(!j)continue;
+                float x=j*76.f;
+                box(V{x,2,z-6},V{63,.31,62},0xb8a897);
+                int n=(j+7)*37+i*51;
+                if(abs(j)>1){
+                    tower(V{x-12,2,z-9},24+n%79,26,0x354c73,n);
+                    tower(V{x+15,2,z+3},21+n%47,22,n%2?0x684d76:0x43899a,n+1);
+                }else if(i!=8){
+                    for(int k=-1;k<=1;k++)tower(V{x+k*18.f,2,z},8+(n+3*k)%10,15,k?0xee9c95:0x7dc7ba,n+k);
+                }
+                if(abs(j)<3)palm(V{x+19,2,z+20},10,n);
+            }
+        }
+        for(float d:{-1.f,1.f}){
+            box(V{d*31,2.13,-749},V{14,.22,840},0x3e4253);
+            for(int j=0;j<84;j++)box(V{d*31,2.255,-335-j*10.f},V{.17,.03,5},ivory);
+            for(int j=0;j<26;j++){
+                float z=-344-j*32.f;
+                box(V{d*31,1,z},V{7,2,2},0x997882);
+                pole(V{d*23,2,z},V{d*23,8,z},.12f,navy);
+                box(V{d*23,8,z},V{2,.32,.6},amber,2);
+            }
+            for(int j=0;j<8;j++)palm(V{d*41,2,-11-j*19.f},8+j%4,j);
+        }
+        box(V{0,1,-1110},V{230,2.25,122},0x484966);
+        for(int i=0;i<12;i++){
+            float a=tau*i/12;
+            pole(V{38*cosf(a),2.4f,-1110+38*sinf(a)},V{38*cosf(a+.524f),2.4f,-1110+38*sinf(a+.524f)},.56f,cyan,2);
+        }
+    }else if(map==10){
+        box(V{0,.5,0},V{24,1,25},navy);
+        box(V{0,5,-8},V{24,10,1},0x1d2541);
+        for(int i=-10;i<=10;i++){
+            box(V{i*1.f,1.01,0},V{.018,.014,24},0x257788,2);
+            box(V{0,1.01,i*1.f},V{22,.014,.018},0x257788,2);
+        }
+        for(int i=-5;i<=5;i++){
+            if(i==3)continue;
+            float x=i*1.94f;
+            box(V{x,3.8,-6.8},V{1.78,5.6,1.1},0x13182d);
+            for(int j=0;j<16;j++){
+                box(V{x,1.26f+j*.33f,-6.21},V{1.55,.26,.1},0x344163);
+                for(int l=0;l<4;l++)box(V{x-.61f+.17f*l,1.26f+j*.33f,-6.147},V{.087,.065,.035},(i+j+l)%5?cyan:rose,2);
+            }
+        }
+        for(float d:{-1.f,1.f})for(int i=-2;i<5;i++){
+            box(V{d*9.6f,3.7,i*2.f},V{1.25,5.4,1.8},0x1e2c4b);
+            box(V{d*8.94f,3.7,i*2.f},V{.08,5.29,.041},rose,2);
+        }
+        box(V{0,1.48,-3.6},V{3.8,.96,1.08},0x182338);
+        box(V{0,1.89,-3.04},V{3.73,.038,.06},cyan,2);
+        for(int j=0;j<5;j++)box(V{.19f*j-.4f,1.98,-3.28},V{.16,.045,.24},j%2?rose:cyan,2);
+    }else{
+        // Terraces, checkerboard square, cubic cypresses and a stepped basilica.
+        for(int i=-18;i<=18;i++)for(int j=-19;j<=12;j++){
+            float h=abs(i)<=9&&j>=-8?1.f:1.f+floorf(1.7f+1.6f*sinf(i*.44f+j*.31f));
+            int c=((abs(i)<2||abs(j-3)<2)&&(j>=-8))?((i+j)%2?ivory:0xe6bc79):((i+j)%3?0x79b954:0x9aca53);
+            box(V{float(i),h*.5f,float(j)},V{1,h,1},c);
+        }
+        for(float d:{-1.f,1.f}){
+            for(int j=-1;j<3;j++){
+                box(V{d*9,2,j*4.f},V{.7,3,.7},0x905232);
+                for(int k=0;k<3;k++)box(V{d*9,3.5f+k,j*4.f},V{2.6f-k*.68f,1,2.6f-k*.68f},k?0x4ea553:0x286547);
+            }
+            box(V{d*6,5,-10},V{3,10,4},ivory);
+            for(int k=0;k<4;k++)box(V{d*6,10.4f+k,-10},V{3.5f-.85f*k,1,3.5f-.85f*k},amber);
+            box(V{d*6,14.4,-10},V{.3,2,.3},amber,2);
+            box(V{d*6,14.6,-10},V{1.42,.3,.3},amber,2);
+        }
+        box(V{0,4,-11},V{10,8,4},ivory);
+        for(int i=-3;i<=3;i++)box(V{i*1.34f,4,-8.7},V{.49,8,.6},0xf7cd6a);
+        for(int k=0;k<5;k++)box(V{0,8.35f+k,-11},V{10.f-2*k,1,5},k%2?0xffba24:0xe68925);
+        box(V{0,3,-8.3},V{2.4,4,.28},0x95562e);
+        for(int i=0;i<13;i++)box(V{float(i*5-30),float(15+i%3),-32},V{4,1.8,3},ivory);
+    }
+}
+
+void Scene::chapter(const Game& g){
+    auto put=[&](Model id,V p,float angle=0,float size=1){
+        list.push_back({id,mul(trans(p),mul(turn(angle),scale(V{size,size,size})))});
+    };
+    auto block=[&](V p,V dims,int c,float angle=0.f){
+        list.push_back({Shard,mul(trans(p),mul(turn(angle),scale(dims))),c});
+    };
+    auto ring=[&](V p,float r){
+        list.push_back({Torus,mul(trans(p),mul(turn(PiF/2,V{1,0,0}),scale(V{r,1,r})))});
+    };
+    float t=g.sceneTime;
+    V player=g.foot+up*(g.map==9?2.06f:1.04f);
+    if(g.map==9){
+        if(g.phase==3){
+            list.clear();
+            V origin={0,180,0};
+            put(Cabin,origin);
+            eye=origin+V{-.77f-.085f*t,1.52f,-2.14f};
+            aim=origin+V{-1.18,1.31,0};lens=48;return;
+        }
+        put(Control,V{-78,2,-86},0,1.5);
+        for(int i=0;i<5;i++)put(Hangar,V{90,2,-i*57.f},-PiF/2,1.4);
+        for(int i=0;i<3;i++)put(Jetliner,V{-62,5,-18-i*51.f},PiF*.5f);
+        for(int j=0;j<16;j++){
+            float side=j%2?1.f:-1.f;
+            float z=-337-wrap(j*103.f+side*g.t*21,826);
+            V p={side*28,2.27,z};
+            if(abs(z+g.s)<290)car(j%4,paints[j%6],mul(trans(p),turn(side>0?0:PiF)),21*g.t,0,0);
+        }
+        for(int j=0;j<10;j++)if(j!=4){
+            float z=avenue-84*j+34;
+            if(abs(z+g.s)>275)continue;
+            for(int i=0;i<5;i++){
+                float d=i%2?1.f:-1.f;
+                float x=wrap(i*73.f+j*55+d*18*g.t,360)-180;
+                car((j+i)%4,paints[(i+j)%6],mul(trans(V{x,2.11f,z+3*d}),turn(-d*PiF/2)),18*g.t,0,0);
+            }
+        }
+        for(int i=g.progress;i<4;i++)ring(Game::rings[i],26);
+        float fall=g.phase==2?smooth((t-.35f)/3.45f):0;
+        for(float d:{-1.f,1.f}){
+            for(int j=0;j<17;j++){
+                float h=7.6f*(1-.96f*fall);
+                V p={d*(76+fall*8*sinf(j*3)),2.2f+(j+.5f)*h,-1110+fall*15*cosf(j)};
+                block(p,V{32,h,32},j%2?0x203356:0x344770,fall*j*.25f);
+                block(p+up*h*.43f,V{32.3f,.23,32.3f},d>0?rose:cyan,fall*j*.25f);
+                if(!fall)for(int k=-2;k<=2;k++)block(p+V{k*6.f,0,16.1f},V{.27,h,.19},0x7ba9bc);
+            }
+            if(fall>0)for(int j=0;j<42;j++){
+                float a=j*2.39f,spread=fall*(j%19+14);
+                V p={76*d+spread*cosf(a),4+abs(sinf(j*5.7f))*(1-fall)*77,-1110+spread*sinf(a)};
+                block(p,V{2.7,2.2,3.8},j%3?0x565073:amber,t+j);
+                if(j%7==0)put(Fire,p,0,3.5f);
+            }
+        }
+        if(g.phase==2){
+            eye=V{126-36*t,92-12*t,-922-26*t};aim=V{0,61-10*t,-1110};lens=58;
+            for(int j=0;j<6;j++)ring(V{0,15,-1110-j*3.f},8+fall*19-j);
+            for(float d:{-1.f,1.f}){
+                block(V{d*(12+fall*25),3.3,-1110},V{24,2,47},0x192644);
+                block(V{d*25*fall,4.45,-1110},V{.75,.35,46},cyan);
+            }
+            if(fall>.45f)for(int j=0;j<28;j++){
+                float a=j*2.39f,y=wrap(j*5.f+t*26,47);
+                block(V{cosf(a)*17,y+3,-1110+sinf(a)*17},V{.32,2.7,.32},cyan);
+            }
+            put(Jumbo,V{0,76+t*12,-1110-t*75});return;
+        }
+        V pos={g.x,g.phase?g.air:7.15f,-g.s};
+        M flight=mul(trans(pos),mul(turn(.19f*g.pitch,V{1,0,0}),turn(-g.input*.38f,V{0,0,1})));
+        if(g.phase&&g.cockpit){
+            M cab=mul(trans(point(flight,V{0,1,-22})),mul(turn(.11f*g.pitch,V{1,0,0}),turn(-.16f*g.input,V{0,0,1})));
+            list.push_back({Deck,cab});
+            eye=point(cab,V{-.44,.22,0});aim=point(cab,V{-.44,.16,-1});lens=82;
+        }else{
+            list.push_back({Jumbo,flight});
+            if(g.phase){
+                eye=pos+V{0,15,57};aim=pos+V{g.input*4,-3+g.pitch*3,-31};lens=62;
+            }else{
+                eye=player+V{-10,4.7f,2.9f};aim=player+V{3,2.1,-3};lens=66;
+            }
+        }
+        if(g.phase)return;
+    }else if(g.map==10){
+        put(Sam,V{0,1,-4.24});
+        if(g.phase==2)for(int j=0;j<8;j++)ring(V{6,3,-4-j*.22f},1.6f+.24f*sinf(4*t+j*.5f));
+        if(g.phase==1){eye=V{.2f*sin(t),2.67,-2.4};aim=V{0,2.4,-4.24};lens=47;return;}
+        eye=player+V{-player.x*.54f,5.3,6.3};aim=player+V{0,.9,-3.5};lens=65;
+    }else{
+        put(Papa,V{0,1,-6.8},0,1.34);
+        for(int i=g.progress;i<3;i++){
+            V p=Game::seals[i]+up*2.4f;
+            block(p,V{.85,.85,.85},amber,t*1.7f);
+            block(p+up*.72f,V{.18,.88,.18},ivory);
+            block(p+up*.8f,V{.61,.17,.17},ivory);
+        }
+        if(g.phase==2||g.mode==Results){
+            player=V{-1.36,1.04,-4};
+            block(player+up*2.04f,V{.52,.38,.52},ivory);
+            block(player+up*2.27f,V{.42,.15,.42},amber);
+            block(player+up*2.48f,V{.065,.36,.065},amber);
+            block(player+up*2.52f,V{.26,.06,.065},amber);
+            for(int j=0;j<g.ovens;j++){
+                V p={.75f+j*1.47f,1.66,-3.72};
+                block(p,V{1.36,1.29,1.32},0x633f3a);
+                block(p+V{0,0,.68},V{1.08,.72,.07},0x211323);
+                block(p+V{0,-.19,.73},V{.76,.19f+.12f*sinf(t*8+j),.05},0xff6824);
+            }
+            for(int j=0;j<g.stock;j++){
+                V p={.37f+(j%6)*.6f,2.43f+(j/6)*.38f,-3.58};
+                block(p,V{.53,.29,.55},0xb86a23);block(p+up*.15f,V{.54,.035,.56},0xdcd1aa);
+                block(p+V{0,0,.28},V{.51,.13,.02},0xe5bd69);
+            }
+            eye=V{.4,4.35,2.2};aim=V{.35,2.16,-4.8};lens=54;
+        }else if(g.phase==1&&simd_distance(g.foot,g.chapterGoal())<2){
+            eye=V{.36,3.47,-4.83};aim=V{0,3,-6.8};lens=46;return;
+        }else{
+            eye=player+V{-player.x*.71f,9,10};aim=player+V{-player.x*.33f,.6,-3.6};lens=66;
+        }
+    }
+    M body=mul(trans(player),turn(g.map==11&&g.phase==2?0:g.walkAngle));
+    list.push_back({Dancer,body});
+    for(float side:{-1.f,1.f})list.push_back({Stride,mul(body,mul(trans(V{side*.124f,.83,0}),turn(side*.48f*sinf(g.stride),V{1,0,0})))});
+    if(g.phase!=2||g.map==10){
+        V goal=g.chapterGoal()+up*(g.map==9?2.12f:1.09f);
+        for(int j=0;j<24;j++)block(goal+V{1.62f*cosf(j*tau/24),0,1.62f*sinf(j*tau/24)},V{.26,.077,.26},amber);
+    }
+}

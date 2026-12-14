@@ -99,6 +99,7 @@ void Game::start(bool brief,bool landed){
         erase_if(road.gates,[](auto& g){return g.kind==Cone||g.kind==Box;});
         item=3;sound(Reactor);
     }
+    if(job==7){chapter(9);return;}
     if(job>=5){enterScene(job==5?5:6);return;}
     if(job==4){
         if(landed){item=buoys>=3?1:0;note(item?"NITRO NA START   /   E":"WYGRAJ WYŚCIG NA WYSPIE");toast=5;}
@@ -158,7 +159,7 @@ void Game::key(int k){
     }
     if(page!=Home){
         if(k==53){page=Home;return;}
-        int n=page==Options?optionCount:page==Jobs?8:3;
+        int n=page==Options?optionCount:page==Jobs?int(size(jobs))+1:3;
         if(dy||(dx&&page!=Options)){cursor=(cursor+n+(dy?dy:dx))%n;sound(Click);}
         else if(page==Options&&(dx||ok||k==49))setting(dx?dx:1);
         else if(ok||k==49){
@@ -188,13 +189,14 @@ void Game::key(int k){
         if(mode==Results&&story&&won){profile.stage=map;dirty=true;}
         start(false,job==4&&map==3);return;
     }
-    if(mode==Results&&ok&&won&&(job==4||job==5)){
+    if(mode==Results&&ok&&won&&(job==4||job==5||job==6)){
         job++;start(false);return;
     }
     if(mode==Results&&ok){if(story&&won&&map<2)start(true);else if((story||job>=0)&&!won)start(false,job==4&&map==3);else garage();return;}
     if(mode==Paused){if(k==35||ok)mode=Race;return;}
     if(mode!=Race)return;
     if(k==35){pause();return;}
+    if(astra()){chapterKey(k);return;}
     if(walking()){
         if(map==8&&ok)sceneTime=max(sceneTime,2.6f);
         if(intro()&&ok){sceneTime=10;radio=0;talk=-1;sound(99);}
@@ -269,6 +271,7 @@ void Game::tick(float dt){
         return;
     }
     if(mode!=Race)return;
+    if(astra()){chapterTick(dt);return;}
     if(walking()){walk(dt);return;}
     if(count>0){
         int old=ceilf(count);count=max(0.f,count-dt);

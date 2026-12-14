@@ -15,6 +15,10 @@ photos={
 1:[(-272,439,550,127),(-194,450,485,125),(-128,458,423,129),(-58,478,355,134),(31,488,294,135),(85,501,250,134),(180,510,166,123),(301,523,100,107)],
 3:[(-242,880,597,137),(-194,889,564,143),(-124,879,524,155),(-55,865,463,163),(31,846,394,162),(80,833,349,155),(176,809,247,153),(304,800,159,142)],
 4:[(-276,627,1412,398),(-185,631,1244,414),(-133,632,1102,425),(-56,638,913,459),(31,634,687,456),(83,629,581,454),(181,627,313,447),(300,620,60,420)]}
+profiles[5]=[(-274,3,155,-151),(-253,80,201,-62),(-203,132,205,20),(-112,165,204,147),(-28,191,197,205),(72,187,190,224),(177,194,197,209),(244,157,154,172),(291,88,78,100),(312,3,-14,18)]
+profiles[6]=[(-260,3,154,-150),(-235,85,191,-53),(-166,155,203,39),(-84,187,214,178),(12,197,202,214),(116,204,199,225),(218,175,168,195),(282,106,82,120),(308,3,-14,18)]
+photos[5]=[(-274,193,338,86),(-135,193,256,88),(-55,194,217,90),(31,191,174,90),(83,190,146,87),(180,188,99,85),(315,184,47,80)]
+photos[6]=[(-260,189,412,120),(-134,196,342,132),(-54,202,305,136),(31,205,231,138),(88,203,192,132),(185,195,104,121),(310,187,35,102)]
 def interpolate(table,z):
     for j,(a,b) in enumerate(zip(table,table[1:])):
         if z<=b[0]:
@@ -28,14 +32,14 @@ def interpolate(table,z):
     return table[-1][1:]
 
 def face(i,base):
-    profile=profiles[i];name={1:'host',3:'fox',4:'mc'}[i]
+    profile=profiles[i];name={1:'host',3:'fox',4:'mc',5:'sam',6:'papa'}[i]
     tex=bpy.data.images.load(os.path.join(root,'assets',name+'.png'),check_existing=True)
     tex.pack()
     W,H=tex.size
-    roll={1:.233,3:-.23,4:.012}[i]
-    eye,nose,tip,lip={1:(79,25,78,83),3:(76,27,64,76),4:(76,34,69,89)}[i]
-    shade={1:0xb87858,3:0xc89278,4:0x6a3b2a}[i]
-    hair={1:0xb0a595,3:0x977952,4:0x1b1416}[i]
+    roll={1:.233,3:-.23,4:.012,5:-.03,6:.16}[i]
+    eye,nose,tip,lip={1:(79,25,78,83),3:(76,27,64,76),4:(76,34,69,89),5:(76,24,66,79),6:(75,29,71,81)}[i]
+    shade={1:0xb87858,3:0xc89278,4:0x6a3b2a,5:0xd9a57e,6:0xf9bd43}[i]
+    hair={1:0xb0a595,3:0x977952,4:0x1b1416,5:0x523e32,6:0xe9dbac}[i]
     def relief(x,z):
         X=abs(x)
         def bump(q,y,w,h):return exp(-((X-q)/w)**2-((z-y)/h)**2)
@@ -82,12 +86,15 @@ def face(i,base):
             px=px*(1-side)+math.copysign(r*.77,x)*side
             fade=max(0,min(1,(.75-cos(angle))/.40))
             weights.append(round(255*fade*fade*(3-2*fade)))
+            if i==6:
+                fade=max(fade,min(1,max(0,(cx+px-270)/27)),min(1,max(0,(cy-376)/31)))
+                weights[-1]=round(255*fade)
             py=cy+px*roll
             uv.append(((cx+px)/W,1-py/H))
             l=j*count+k;m=j*count+(k+1)%count
             if j:fs.append((l-count,m-count,m,l))
     fs.extend([tuple(reversed(range(count))),tuple(range(len(vs)-count,len(vs)))])
-    ob=mesh(name+' / facial anatomy',vs,fs,shade,{1:13,3:14,4:15}[i])
+    ob=mesh(name+' / facial anatomy',vs,fs,shade,{1:13,3:14,4:15,5:16,6:17}[i])
     data=ob.data
     data.attributes.new('temple','INT','POINT').data.foreach_set('value',weights)
     layer=data.uv_layers.new(name='PortraitUV')
@@ -104,8 +111,9 @@ def face(i,base):
     # Fitted scalp follows the individual hairline, dropping behind the ears.
     def scalp(a,t):
         side=abs(sin(a))
-        start={1:202,3:171,4:210}[i]-side**3*104-330*max(0,-cos(a))
+        start={1:202,3:171,4:210,5:168,6:294}[i]-side**3*104-330*max(0,-cos(a))
         start+=sin(a*9)*6+cos(a*5)*4+sin(a*57)*4+sin(a*27)*4
+        if i==5:start+=15*sin(7*a)+9*cos(12*a)
         if i==3:start+=sin(a*2.7)*20-16
         z=start+t*(high-start)
         x,y,h=vertex(z,a)

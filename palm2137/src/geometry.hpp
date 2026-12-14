@@ -13,18 +13,20 @@ struct Mesh {
     void pole(V a,V b,float radius,int color,int mat=0,int sides=7);
     void palm(V pos,float height,float angle);
     void tower(V pos,float h,float w,int color,int seed);
+    void district(int map);
     void scenery(const Game& g,int map);
 };
 inline V point(M m,V p){return simd_mul(m,vec(p,1)).xyz;}
 inline M mul(M a,M b){return simd_mul(a,b);}
 enum Model {Wagon,Taxi,Sport,Bus,Wheel,World,Crate,Jetliner,Shard,Torus,Shade,Needle,Roll,Ferris,Mech,Arm,Leg,Fire,Block,Bank,Exhibit,Bridge,
-    Hotel,Marlin,Flamingo,Control,Hangar,Cinema,Spire,Coconut,Island,Pontoon,Dancer,Host,Agent,Fox,MC,Patrol,Stride,Oil,Club,
+    Hotel,Marlin,Flamingo,Control,Hangar,Cinema,Spire,Coconut,Island,Pontoon,Dancer,Host,Agent,Fox,MC,Patrol,Stride,Oil,Club,Sam,Papa,Jumbo,Deck,Cabin,
     Dash0,Dash1,Dash2,Dash3,Steer0,Steer1,Steer2,Steer3,Count};
 Mesh prop(Model which,const string& assetRoot="assets");
 struct Draw{Model model;M pose;int color=0;int rim=0;};
 struct Scene {
     vector<Draw> list;
     V eye,aim,mirrorEye,mirrorAim;float lens;
+    void chapter(const Game& g);
     void party(const Game& g);
     void city(const Game& g);
     void interior(const Game& g,M car);

@@ -17,7 +17,7 @@ void Game::click(float x,float y){
     if(page!=Home){
         if(y>686){key(x>880?36:53);return;}
         if(page==MapPage&&x>=105&&x<1335&&y>=205&&y<636){cursor=(x-105)/410;key(36);}
-        if(page==Jobs&&x>115&&x<1325&&y>=210&&y<666){cursor=(y-210)/57;key(36);}
+        if(page==Jobs&&x>115&&x<1325&&y>=210&&y<660){cursor=(y-210)/50;key(36);}
         if(page==Options&&x>244&&x<1196&&y>=202&&y<666){cursor=(y-202)/58;setting(x<720?-1:1);}
         return;
     }
@@ -86,16 +86,16 @@ void UI::draw(const Game& g,int width,int height){
                 text(x+24,599,18,c,p.best[i]?"Rekord    "+timer(p.best[i]):"Brak rekordu");
             }
         }else if(g.page==Jobs){
-            for(int i=0;i<8;i++){
-                bool on=i==g.cursor,done=i>0&&(g.done&(1<<(i-1)));int y=210+i*57;
+            for(int i=0;i<=int(size(jobs));i++){
+                bool on=i==g.cursor,done=i>0&&(g.done&(1<<(i-1)));int y=210+i*50;
                 int c=i==4?red:i==1?lemon:sea;
-                panel(115,y,1210,53,on?0x253e59:slate);panel(115,y,on?9:3,53,c);
+                panel(115,y,1210,47,on?0x253e59:slate);panel(115,y,on?9:3,47,c);
                 bold(145,y+10,26,c,"0"+to_string(i+1));
                 bold(219,y+1,23,cream,i?jobs[i-1]:events[p.stage],345);
                 text(220,y+29,15,muted,i?details[i-1]:"Fabuła   /   Akt "+to_string(p.stage+1));
                 text(592,y+4,19,cream,i?tasks[i-1]:goals[p.stage],468);
-                text(593,y+29,15,c,tracks[i>=5?3:i?min(i-1,2):p.stage]);
-                center(1191,y+16,17,on?cream:muted,done?"ZALICZONO":g.job==i-1&&(i||g.story)?"AKTYWNA":i>=6?"PIESZO":i==5?"AMFIBIA":i==4?"POŚCIG":"WYBIERZ",175);
+                text(593,y+29,15,c,i==8?"VICE CITY    /    WADOWICE 2137":tracks[i>=5?3:i?min(i-1,2):p.stage]);
+                center(1191,y+16,17,on?cream:muted,done?"ZALICZONO":g.job==i-1&&(i||g.story)?"AKTYWNA":i==8?"LOT":i>=6?"PIESZO":i==5?"AMFIBIA":i==4?"POŚCIG":"WYBIERZ",175);
             }
         }else{
             const char* labels[]={"Poziom rywali","Wyrównywanie tempa rywali","Czułość kierownicy","Radio","Napisy","Wyciszenie","Licznik FPS","Synchronizacja pionowa"};
@@ -144,7 +144,8 @@ void UI::draw(const Game& g,int width,int height){
         panel(-700,759,3000,70,ink,.91);
         text(55,773,17,cream,"TAB    Zmień tryb       K    Misje       T    Radio   /   "+string(stations[g.station])+"       M    Dźwięk       F    FPS       "+fullscreenKey+" + Enter    Pełny ekran       Q    Wyjdź",1332);
     }
-    else if(g.walking()){
+    else if(g.astra()&&g.mode!=Paused)chapter(g);
+    else if(g.walking()||g.astra()){
         if(g.mode==Paused){
             panel(-900,-900,3400,2900,ink,.8);nav();
             center(720,277,64,cream,"PAUZA",700);
@@ -154,7 +155,7 @@ void UI::draw(const Game& g,int width,int height){
             text(104,155,20,sea,"PALM PANIC    /    FIKCJA SATYRYCZNA");
             bold(101,194,44,cream,g.job==5?"Jeffrey uratowany!":"Akta w taksówce!",510);
             text(104,263,21,lemon,g.job==5?"DJ Hawking znalazł przejście pod sceną.":"Vice City. Janek doliczył bagaż.",505);
-            bold(104,322,25,sea,g.job==5?"ENTER    ZEJDŹ DO LOCHÓW":"ENTER    GARAŻ");
+            bold(104,322,25,sea,g.job==5?"ENTER    ZEJDŹ DO LOCHÓW":"ENTER    LOT 2137");
         }else if(g.intro()){
             panel(-500,-600,2440,665,ink);panel(-500,748,2440,700,ink);
             text(60,22,18,sea,"LITTLE SAINT JAMES    /    FIKCJA SATYRYCZNA");
@@ -314,7 +315,7 @@ void UI::draw(const Game& g,int width,int height){
         panel(67,425,467,57,lemon,1,10);
         bold(92,437,24,ink,brief?"ENTER     RUSZAJ":g.job==4&&g.won?"ENTER    IDŹ NA IMPREZĘ":(g.story||g.job>=0)&&!g.won?"ENTER     SPRÓBUJ ZNOWU":g.story&&g.map<2?"ENTER     NASTĘPNY AKT":"ENTER     GARAŻ",420);
     }
-    if(g.job>=4&&g.mode!=Garage){
+    if(g.job>=4&&g.job<=6&&g.mode!=Garage){
         text(42,781,14,cream,"© OpenStreetMap contributors  /  openstreetmap.org/copyright",480);
     }
     if(g.captions&&g.radio>0&&g.talk>=0&&g.mode!=Paused){

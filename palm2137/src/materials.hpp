@@ -1,6 +1,6 @@
 // Linear surface data. Each pair of layers shares one periodic height field.
 struct Materials {
-    Texture photos[3],tiles,weather;
+    Texture photos[5],tiles,weather;
     static float grain(unsigned x,unsigned y){
         unsigned h=x*374761393u+y*668265263u+12345u;
         h=(h^(h>>13))*1274126177u;
@@ -8,8 +8,8 @@ struct Materials {
     }
     void load(id<MTLDevice> device,id<MTLCommandQueue> queue){
         auto loader=[[MTKTextureLoader alloc] initWithDevice:device];
-        NSArray *names=@[@"host",@"fox",@"mc"];
-        for(int i=0;i<3;i++){
+        NSArray *names=@[@"host",@"fox",@"mc",@"sam",@"papa"];
+        for(int i=0;i<5;i++){
             NSError *err=nil;
             auto path=resource([NSString stringWithFormat:@"assets/%@.png",names[i]]);
             photos[i]=[loader newTextureWithContentsOfURL:[NSURL fileURLWithPath:path]
@@ -76,7 +76,7 @@ struct Materials {
         [blit generateMipmapsForTexture:tiles];[blit endEncoding];[cb commit];
     }
     void bind(Encoder e){
-        for(int i=0;i<3;i++)[e setFragmentTexture:photos[i] atIndex:i+2];
+        for(int i=0;i<5;i++)[e setFragmentTexture:photos[i] atIndex:(i<3?i+2:i+4)];
         [e setFragmentTexture:tiles atIndex:5];[e setFragmentTexture:weather atIndex:6];
     }
 };

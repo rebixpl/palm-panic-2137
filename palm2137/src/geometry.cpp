@@ -49,6 +49,7 @@ void Mesh::scenery(const Game& g,int map){
     mt19937 gen(2137+map);
     auto rand=[&](){return float(gen()%10000)/10000;};
     quad(V{-1300,0,-1300},V{-1300,0,1300},V{1300,0,1300},V{1300,0,-1300},0x165876,6);
+    if(map>=9){district(map);return;}
     if(map>=5&&map!=7){
         if(map==5)return;
         box(V{0,.65,0},V{28,.7,24},map==8?0x344362:0x493847,8);
@@ -207,6 +208,18 @@ void Mesh::scenery(const Game& g,int map){
             quad(a.p+a.right*l+up*y,a.p+a.right*r+up*y,b.p+b.right*r+up*y,b.p+b.right*l+up*y,c,k);
         };
         band(-w,w,0,map==3?0x645858:0x404052,5);
+        if(map==2||map==0){
+            // A separate street below the closed circuit. Leave water under the marina.
+            band(w,35,-1.7f,0x577060);
+            band(13,21,-1.65f,0x3e4253);
+            band(21,24,-1.52f,0xb7afac);
+            band(w,13,-1.56f,0xb7afac);
+            if(i%4<2)band(16.91f,17.09f,-1.62f,0xffd260);
+            if(i%38<3)for(int j=0;j<7;j++)band(13.45f+j,13.89f+j,-1.6f,0xffefd7);
+            V q=a.p+a.right*35,r=b.p+b.right*35;
+            quad(q-up*1.7f,r-up*1.7f,r-up*19,q-up*19,0xa27b63);
+            if(map==2)band(-36,-w,-1.71f,0x626371);
+        }
         if(map==3){
             for(float d:{-1.f,1.f}){
                 V p=a.p+a.right*(d*w),q=b.p+b.right*(d*w);
@@ -290,7 +303,7 @@ void Mesh::scenery(const Game& g,int map){
 
 Mesh prop(Model which,const string& assetRoot){
     if(which>=Hotel){
-        constexpr const char* names[]={"riviera","marlin","flamingo","control","hangar","cinema","spire","coconut","island","pontoon","dancer","host","agent","fox","mc","patrol","stride","oil","club",
+        constexpr const char* names[]={"riviera","marlin","flamingo","control","hangar","cinema","spire","coconut","island","pontoon","dancer","host","agent","fox","mc","patrol","stride","oil","club","sam","papa","jumbo","flightdeck","cabin",
             "dash0","dash1","dash2","dash3","steer0","steer1","steer2","steer3"};
         static_assert(size(names)==Count-Hotel);
         auto path=assetRoot+"/"+names[which-Hotel]+".mesh";
@@ -358,6 +371,7 @@ void Scene::compose(const Game& g){
         list.push_back({Shade,p});
         car(g.profile.car,g.color(),p,0,-.24f,g.profile.rim);return;
     }
+    if(g.astra()){chapter(g);return;}
     if(g.walking()){party(g);return;}
     city(g);
     auto& track=g.road;auto a=track.at(g.s);

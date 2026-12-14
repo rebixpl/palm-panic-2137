@@ -123,7 +123,8 @@ struct Renderer {
             auto& m=mesh[d.model];
             if((pass==2&&!m.glass)||(pass==0&&(d.model==Shade||d.model==Shard)))continue;
             Instance obj={d.pose,vec(rgb(d.color),float(d.rim)),
-                d.model==Wheel?5u:d.model>=Dash0?6u:(d.model>=Dancer&&d.model<=Stride)?9u:1u};
+                d.model==Wheel?5u:d.model==Jumbo||d.model==Deck?12u:d.model>=Dash0?6u:
+                (d.model>=Dancer&&d.model<=Stride)||d.model==Cabin||d.model==Sam||d.model==Papa?9u:1u};
             [e setVertexBuffer:m.data offset:0 atIndex:0];[e setVertexBytes:&obj length:sizeof obj atIndex:2];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:pass==2?m.solid:0 vertexCount:pass==2?m.glass:m.solid];
         }
@@ -149,9 +150,9 @@ struct Renderer {
         int idMap=g.mode==Garage?-1:g.map;
         if(map!=idMap||heist!=g.chase()){map=idMap;heist=g.chase();Mesh env;env.scenery(g,map);upload(World,env);}
         view.compose(g);ui.draw(g,w,h);
-        auto vp=mul(perspective(float(w)/h,view.lens,g.flyover()?1750.f:720.f),look(view.eye,view.aim));
-        bool night=map==2||map>=5;
-        V sun=night?norm(V{.29f,.22f,1.f}):norm(V{.32f,map<0?.14f:map==0?.185f:.52f,-1.f});
+        auto vp=mul(perspective(float(w)/h,view.lens,g.flyover()||map==9?1750.f:720.f),look(view.eye,view.aim));
+        bool night=map==2||(map>=5&&map<=8)||map==10;
+        V sun=night?norm(V{.29f,.22f,1.f}):norm(V{.32f,map<0?.14f:map==0||map==9?.185f:.52f,-1.f});
         V focus=view.aim;
         float r=map<0?9.f:52.f;
         M ortho=simd_matrix(V4{1/r,0,0,0},V4{0,1/r,0,0},V4{0,0,-1.f/255,0},V4{0,0,0,1});

@@ -18,14 +18,14 @@ vertex Out worldVert(uint i[[vertex_id]],device const Vertex *v[[buffer(0)]],con
     if(a.k==1||a.k==10)c=obj.paint.rgb;
     if(a.k==3&&obj.paint.a>0)c=obj.paint.a==1?float3(1,.64,.19):float3(.118,.14,.18);
     uint k=a.k&255u;
-    if(k>=13&&k<=15)c=float3(float(a.col&65535u)/65535.,1.-float(a.col>>16)/65535.,float(a.k>>8)/255.);
+    if(k>=13&&k<=17)c=float3(float(a.col&65535u)/65535.,1.-float(a.col>>16)/65535.,float(a.k>>8)/255.);
     uint layer=obj.surface;
     if(k==5||a.col==0x3e4253)layer=0;
     else if(k==1)layer=7;
     else if(k==3||a.col==0x49385b||a.col==0x5d4167)layer=12;
     else if(k==4||k==7)layer=13;
-    else if(a.col==0xb0a595||a.col==0x977952||a.col==0x1b1416)layer=15;
-    else if(a.col==0xc37d55||a.col==0xb87858||a.col==0xc89278||a.col==0x6a3b2a)layer=14;
+    else if(a.col==0xb0a595||a.col==0x977952||a.col==0x1b1416||a.col==0x523e32||a.col==0xe9dbac||a.col==0x241d24)layer=15;
+    else if(a.col==0xc37d55||a.col==0xb87858||a.col==0xc89278||a.col==0x6a3b2a||a.col==0xb96e46||a.col==0xca8460||a.col==0xd9a57e||a.col==0xf9bd43)layer=14;
     else if(a.col==0x06715a||a.col==0x259c60||a.col==0x6bbd40||a.col==0x108468||a.col==0x56b865)layer=11;
     else if(a.col==0x905232||a.col==0x784138||a.col==0xc08658||a.col==0x663747)layer=10;
     else if(a.col==0xffedcf||a.col==0x675770||a.col==0x584961||a.col==0xf9eed7)layer=8;
@@ -49,7 +49,7 @@ float noise(float2 p){
     return mix(mix(hash(q),hash(q+float2(1,0)),u.x),mix(hash(q+float2(0,1)),hash(q+1.),u.x),u.y);
 }
 float3 sky(float3 d,constant Frame &f){
-    float h=max(0.,d.y);bool night=f.info.y==2||f.info.y>=5,day=f.info.y==1||f.info.y==3||f.info.y==4;
+    float h=max(0.,d.y);bool night=f.info.y==2||(f.info.y>=5&&f.info.y<=8)||f.info.y==10,day=f.info.y==1||f.info.y==3||f.info.y==4||f.info.y==11;
     float3 high=night?float3(.016,.017,.096):day?float3(.11,.38,.84):float3(.15,.081,.43);
     float3 mid=night?float3(.15,.064,.39):day?float3(.27,.72,1.):float3(.95,.218,.44);
     float3 low=night?float3(.65,.098,.38):day?float3(1,.84,.61):float3(1.38,.54,.27);
@@ -87,7 +87,7 @@ fragment float4 background(Screen in[[stage_in]],constant Frame&f[[buffer(1)]],t
     float4 w=f.inv*float4(in.uv*float2(2,-2)+float2(-1,1),.98,1);
     float3 d=normalize(w.xyz/w.w-f.eye.xyz),clearSky=sky(d,f);
     if(d.y<.025||f.eye.y>180.)return float4(clearSky,1);
-    bool night=f.info.y==2||f.info.y>=5;
+    bool night=f.info.y==2||(f.info.y>=5&&f.info.y<=8)||f.info.y==10;
     bool sunset=f.info.y<=0;
     float3 key=night?float3(.48,.57,.97):sunset?float3(1.47,.72,.44):float3(1.25,1.14,1.02);
     float3 fill=night?float3(.066,.055,.16):sunset?float3(.48,.16,.35):float3(.41,.57,.79);
@@ -108,6 +108,7 @@ fragment float4 background(Screen in[[stage_in]],constant Frame&f[[buffer(1)]],t
 }
 fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<float> depth[[texture(0)]],texture2d<float> rear[[texture(1)]],
     texture2d<float> host[[texture(2)]],texture2d<float> fox[[texture(3)]],texture2d<float> mc[[texture(4)]],
+    texture2d<float> sam[[texture(7)]],texture2d<float> papa[[texture(8)]],
     texture2d_array<float> maps[[texture(5)]],texture3d<float> volume[[texture(6)]]){
     if(in.k==12){
         constexpr sampler mir(filter::linear,address::clamp_to_edge);
@@ -115,7 +116,7 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     }
     float3 p=in.w,N=normalize(in.n),V=normalize(f.eye.xyz-p),L=f.sun.xyz;
     if(dot(V,N)<0)N=-N;
-    float dist=length(f.eye.xyz-p),night=float(f.info.y==2||f.info.y>=5),time=f.eye.w;
+    float dist=length(f.eye.xyz-p),night=float(f.info.y==2||(f.info.y>=5&&f.info.y<=8)||f.info.y==10),time=f.eye.w;
     float3 base=in.color;
     float rough=.82;
     if(in.k==0||in.k==1||in.k==3||in.k==4||in.k==5||in.k==7||in.k==8){
@@ -131,17 +132,18 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
             m=maps.sample(tile,st,layer);
         }
         float4 albedo=maps.sample(tile,st,layer+16);
-        base*=2.*albedo.rgb*albedo.a;
+        float intensity=layer==14?.24:layer==9?.48:layer==12?.32:1.;
+        base*=mix(float3(1),2.*albedo.rgb*albedo.a,intensity);
         rough=m.a;
         float2 slope=(2.*m.xy-1.)*mix(float2(1),float2(-1),step(.5,fract(st*.5)));
-        N=normalize(N+(slope.x*T+slope.y*B)*(layer==7||layer==13?.08:.46));
+        N=normalize(N+(slope.x*T+slope.y*B)*intensity*(layer==7||layer==13?.08:.46));
     }
     float3 ref=reflect(-V,N);
 
     float fres=powr(saturate(1-dot(N,V)),3.);
     float3 specLight=mix(float3(1,.83,.65),float3(.64,.77,1.),night);
     float3 fog=mix(float3(.97,.51,.47),float3(.216,.11,.41),night);
-    if(f.info.y==1||f.info.y==3||f.info.y==4)fog=float3(.71,.81,.94);
+    if(f.info.y==1||f.info.y==3||f.info.y==4||f.info.y==11)fog=float3(.71,.81,.94);
     float3 c;
     float4 shadow=f.light*float4(p+N*.032,1);
     float2 uv=shadow.xy*float2(.5,-.5)+.5;
@@ -231,10 +233,12 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         c+=night*float3(.143,.054,.21)*(.3+noise(p.xz*.39));
     }
     if(in.k==2||in.k==10)c=base*(in.k==2?1.87:1.28);
-    if(in.k>=13&&in.k<=15){
+    if(in.k>=13&&in.k<=17){
         constexpr sampler skin(filter::linear,mip_filter::linear,address::clamp_to_edge);
-        float3 photo=in.k==13?host.sample(skin,base.xy).rgb:in.k==14?fox.sample(skin,base.xy).rgb:mc.sample(skin,base.xy).rgb;
+        float3 photo=in.k==13?host.sample(skin,base.xy).rgb:in.k==14?fox.sample(skin,base.xy).rgb:in.k==15?mc.sample(skin,base.xy).rgb:in.k==16?sam.sample(skin,base.xy).rgb:papa.sample(skin,base.xy).rgb;
         float3 tint=in.k==13?float3(.72,.47,.35):in.k==14?float3(.78,.57,.47):float3(.415,.23,.165);
+        if(in.k==16)tint=float3(.85,.65,.49);
+        if(in.k==17)tint=float3(.98,.75,.27);
         float key=saturate(dot(N,normalize(float3(-.5,.65,.76))));
         c=mix(photo,tint,base.z)*(.66+key*.35+lambert*.12)+float3(.045,.07,.13)*fres;
     }
@@ -249,7 +253,7 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         float2 delta=float2(abs(p.x)-5,p.z+7);
         c*=.81+float3(1.,.51,.19)*exp(-dot(delta,delta)*.045)*(.94+.05*sin(6*time));
     }
-    float haze=1-exp(-dist*dist*(f.info.y<0?.000031:f.info.y>=3?.000004:.000012));
+    float haze=1-exp(-dist*dist*(f.info.y==9?.00000058:f.info.y<0?.000031:f.info.y>=3?.000004:.000012));
     if(f.info.y==3&&f.eye.y>200)haze*=.12;
     return float4(mix(c,fog,haze*.95),1);
 }
@@ -283,7 +287,7 @@ fragment float4 post(Screen in[[stage_in]],texture2d<float> image[[texture(0)]],
     float3 excess=max(c-.69,0.);
     c=min(c,.69)+.31*(1.-exp(-excess/.31));
     float luma=dot(c,float3(.2126,.7152,.0722));
-    bool night=f.info.y==2||f.info.y>=5;
+    bool night=f.info.y==2||(f.info.y>=5&&f.info.y<=8)||f.info.y==10;
     c=mix(float3(luma),c,night?1.035:1.06);
     c+=float3(.012,.024,.044)*(1.-smoothstep(.0,.48,luma))*(night?.84:.46);
     c+=float3(.022,.009,-.018)*smoothstep(.38,.88,luma)*(night?.12:1.);

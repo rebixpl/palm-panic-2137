@@ -42,5 +42,6 @@ struct UI {
     string timer(float t){
         char b[64];snprintf(b,64,"%02d:%02d.%02d",int(t)/60,int(t)%60,int(t*100)%100);return b;
     }
+    void chapter(const Game&);
     void draw(const Game&,int,int);
 };
