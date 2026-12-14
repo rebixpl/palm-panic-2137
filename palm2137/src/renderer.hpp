@@ -11,7 +11,7 @@ using Texture=id<MTLTexture>;
 using Pipeline=id<MTLRenderPipelineState>;
 using Encoder=id<MTLRenderCommandEncoder>;
 constexpr auto HDR=MTLPixelFormatRGBA16Float, Display=MTLPixelFormatBGRA8Unorm, Depth=MTLPixelFormatDepth32Float;
-struct Frame {M vp,light,inv;V4 eye,sun,info,wake,headlamps;};
+struct Frame {M vp,light,inv;V4 eye,sun,info,wake,headlamps,shutter;};
 struct Instance {M model;V4 paint;unsigned surface;};
 struct GPUModel {id<MTLBuffer> data;unsigned solid=0,glass=0;};
 static M look(V eye,V at){
@@ -32,6 +32,12 @@ struct Renderer {
     id<MTLDepthStencilState> write,read;
     Pipeline solid,shadow,sky,extract,bloom,overlay,rearSolid,rearSky;
     Texture atlas,depth,resolvedDepth,ms,scene,light,glow,mirror,mirrorDepth;
+    // Four horizontal views. Above the capture cone the shader uses the sky.
+    static constexpr int faceSize=256;
+    Texture surroundings,previous,probeDepth;
+    bool blendProbe=false;
+    int probeMap=-99;
+    V probeCenter={};
     GPUModel mesh[Count];
     UI ui;Scene view;
     bool heist=false;
@@ -96,6 +102,9 @@ struct Renderer {
         rearSolid=pipe(@"worldVert",@"lit",HDR,true,1,true);
         rearSky=pipe(@"screen",@"background",HDR,true);
         mirror=tex(512,144,HDR);mirrorDepth=tex(512,144,Depth);
+        surroundings=tex(faceSize*2,faceSize*2,HDR);
+        previous=tex(faceSize*2,faceSize*2,HDR);
+        probeDepth=tex(faceSize*2,faceSize*2,Depth);
         shadow=pipe(@"depthVert",nil,MTLPixelFormatInvalid,true);
         extract=pipe(@"screen",@"extractGlow",HDR);
         bloom=pipe(@"screen",@"post",Display);
@@ -117,8 +126,9 @@ struct Renderer {
         }
         for(int i=Crate;i<Count;i++)upload(i,prop(Model(i),resource(@"assets").fileSystemRepresentation));
     }
-    void models(Encoder e,int pass,bool rear=false){
+    void models(Encoder e,int pass,bool rear=false,bool probe=false){
         for(const auto& d:view.list){
+            if(probe&&d.model!=World&&d.model!=Ferris&&!(d.model>=Hotel&&d.model<=Coconut))continue;
             if((rear||pass==0)&&(d.model>=Dash0||d.model==Needle))continue;
             auto& m=mesh[d.model];
             if((pass==1&&d.model==Shade)||(pass==2&&!m.glass&&d.model!=Shade)||(pass==0&&(d.model==Shade||d.model==Shard)))continue;
@@ -142,6 +152,30 @@ struct Renderer {
         }
         return p;
     }
+    void captureSurroundings(id<MTLCommandBuffer> cb,Frame frame,V center){
+        auto desc=pass(surroundings,probeDepth);
+        desc.colorAttachments[0].loadAction=MTLLoadActionClear;
+        desc.colorAttachments[0].clearColor=MTLClearColorMake(0,0,0,0);
+        Encoder e=[cb renderCommandEncoderWithDescriptor:desc];
+        [e setRenderPipelineState:rearSolid];[e setDepthStencilState:write];
+        materials.bind(e);
+        [e setFragmentTexture:light atIndex:0];[e setFragmentTexture:atlas atIndex:1];
+        [e setFragmentTexture:atlas atIndex:9];[e setFragmentTexture:atlas atIndex:10];
+        frame.eye=vec(center,frame.eye.w);frame.sun.w=0;
+        V directions[]={{0,0,-1},{1,0,0},{0,0,1},{-1,0,0}};
+        M projection=perspective(1,90,320);
+        projection.columns[0].x=projection.columns[1].y=1;
+        for(int i=0;i<4;i++){
+            MTLViewport rect={double((i%2)*faceSize),double((i/2)*faceSize),faceSize,faceSize,0.,1.};
+            [e setViewport:rect];
+            frame.vp=mul(projection,look(center,center+directions[i]));
+            [e setFragmentBytes:&frame length:sizeof frame atIndex:1];
+            [e setVertexBytes:&frame length:sizeof frame atIndex:1];
+            models(e,1,false,true);
+        }
+        [e endEncoding];
+        probeMap=map;probeCenter=center;
+    }
     void draw(Game& g,Texture target,id<CAMetalDrawable> drawable=nil){
         if(w!=int(target.width)||h!=int(target.height)){
             w=target.width;h=target.height;scene=tex(w,h,HDR);depth=tex(w,h,Depth,samples);
@@ -162,7 +196,7 @@ struct Renderer {
         for(V axis:{right,vertical})focus-=axis*remainderf(dot3(focus,axis),texel);
         M ortho=simd_matrix(V4{1/r,0,0,0},V4{0,1/r,0,0},V4{0,0,-1.f/360,0},V4{0,0,0,1});
         Frame f={vp,mul(ortho,look(focus+sun*180,focus)),simd_inverse(vp),vec(view.eye,g.t),vec(sun,1),
-            V4{float(w),float(map),g.mode==Race?smooth(g.boost*3):0.f,float(h)},V4{0,0,0,0},V4{}};
+            V4{float(w),float(map),g.mode==Race?smooth(g.boost*3):0.f,float(h)},V4{0,0,0,0},V4{},V4{}};
         if(map==2){
             auto a=g.road.at(g.s);
             V car=a.p+a.right*g.x,forward=norm(a.dir*cosf(g.yaw)+a.right*sinf(g.yaw));
@@ -176,13 +210,34 @@ struct Renderer {
         Encoder e=[cb renderCommandEncoderWithDescriptor:pass(nil,light)];
         [e setDepthStencilState:write];[e setRenderPipelineState:shadow];[e setDepthBias:.000016 slopeScale:1.1 clamp:0];
         [e setVertexBytes:&f length:sizeof f atIndex:1];models(e,0);[e endEncoding];
+        bool reflective=map<0||(map<=3&&!g.walking()&&!g.inside());
+        f.sun.w=reflective?1:0;
+        if(reflective){
+            V center={1.43,2.18,0};
+            if(map>=0){
+                auto a=g.road.at(g.s);
+                center=a.p+a.right*g.x+up*1.17f;
+            }
+            float travel=simd_length(center-probeCenter);
+            if(probeMap!=map||travel>=2.5f){
+                blendProbe=probeMap==map&&travel<5.f;
+                Texture recycle=previous;previous=surroundings;surroundings=recycle;
+                captureSurroundings(cb,f,center);
+                travel=0;
+            }
+            f.shutter.w=blendProbe?smooth(travel/2.5f):1.f;
+        }else probeMap=-99;
+        if(map>=0&&map<=3&&g.mode==Race&&!g.walking()&&!g.flyover()&&g.v>12){
+            V step=g.road.at(g.s).dir*(min(g.v,80.f)/90.f);
+            f.shutter.x=step.x;f.shutter.y=step.y;f.shutter.z=step.z;
+        }
         if(g.inside()){
             Frame rear=f;
             rear.vp=mul(perspective(512.f/144,36),look(view.mirrorEye,view.mirrorAim));
             rear.inv=simd_inverse(rear.vp);rear.eye=vec(view.mirrorEye,g.t);
             e=[cb renderCommandEncoderWithDescriptor:pass(mirror,mirrorDepth)];
             [e setFragmentBytes:&rear length:sizeof rear atIndex:1];[e setVertexBytes:&rear length:sizeof rear atIndex:1];
-            materials.bind(e);
+            materials.bind(e);[e setFragmentTexture:atlas atIndex:9];[e setFragmentTexture:atlas atIndex:10];
             [e setDepthStencilState:write];[e setRenderPipelineState:rearSolid];
             [e setFragmentTexture:light atIndex:0];[e setFragmentTexture:atlas atIndex:1];
             models(e,1,true);[e setDepthStencilState:read];
@@ -194,7 +249,8 @@ struct Renderer {
         z.storeAction=ms?MTLStoreActionMultisampleResolve:MTLStoreActionStore;
         if(ms){z.resolveTexture=resolvedDepth;z.depthResolveFilter=MTLMultisampleDepthResolveFilterMin;}
         e=[cb renderCommandEncoderWithDescriptor:mainPass];
-        [e setFragmentTexture:mirror atIndex:1];
+        [e setFragmentTexture:mirror atIndex:1];[e setFragmentTexture:surroundings atIndex:9];
+        [e setFragmentTexture:blendProbe?previous:surroundings atIndex:10];
         [e setFragmentBytes:&f length:sizeof f atIndex:1];[e setVertexBytes:&f length:sizeof f atIndex:1];
         materials.bind(e);
         [e setDepthStencilState:write];[e setRenderPipelineState:solid];[e setFragmentTexture:light atIndex:0];

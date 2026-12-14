@@ -1,6 +1,6 @@
 #include <metal_stdlib>
 using namespace metal;
-struct Frame {float4x4 vp,light,inv;float4 eye,sun,info,wake,headlamps;};
+struct Frame {float4x4 vp,light,inv;float4 eye,sun,info,wake,headlamps,shutter;};
 struct Instance {float4x4 model;float4 paint;uint surface;};
 struct Vertex {packed_float3 p,n;uint col,k;};
 struct Out {float4 pos[[position]];float3 w,n,color;uint k [[flat]];float2 mirrorUV,st;float3 tangent;float signB;uint layer [[flat]];};
@@ -112,8 +112,21 @@ fragment float4 background(Screen in[[stage_in]],constant Frame&f[[buffer(1)]],t
     }
     return float4(mix(clearSky,clearSky*trans+scatter,smoothstep(.025,.16,d.y)),1);
 }
+// Inverse of the four 90 degree views in captureSurroundings.
+float4 localReflection(float3 d,texture2d<float> panorama){
+    constexpr sampler linear(filter::linear,address::clamp_to_edge);
+    bool side=abs(d.x)>abs(d.z);
+    float major=max(.001,max(abs(d.z),abs(d.x)));
+    float2 tile=side?float2(1,d.x<0?1:0):float2(0,d.z>0?1:0);
+    float x=side?d.z*sign(d.x):-d.x*sign(d.z);
+    float2 q=float2(x,-d.y)/major;
+    float2 st=clamp(q*.5+.5,.003,.997);
+    float4 color=panorama.sample(linear,(tile+st)*.5,level(0));
+    color.a*=1.-smoothstep(.72,1.,abs(q.y));
+    return color;
+}
 fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<float> depth[[texture(0)]],texture2d<float> rear[[texture(1)]],
-    texture2d<float> host[[texture(2)]],texture2d<float> fox[[texture(3)]],texture2d<float> mc[[texture(4)]],
+    texture2d<float> previous[[texture(10)]],texture2d<float> panorama[[texture(9)]],texture2d<float> host[[texture(2)]],texture2d<float> fox[[texture(3)]],texture2d<float> mc[[texture(4)]],
     texture2d<float> sam[[texture(7)]],texture2d<float> papa[[texture(8)]],
     texture2d_array<float> maps[[texture(5)]],texture3d<float> volume[[texture(6)]]){
     if(in.k==12){
@@ -272,8 +285,20 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         float horizon=exp(-abs(ref.y-.105)*44.);
         env+=horizon*mix(float3(.82,.78,.62),neon*1.7,night);
         env+=night*neon*1.13*exp(-abs(ref.y+.13)*52.);
-        if(in.k==4)return float4(env*.77+base*.12+spec*.76,.60+.33*fres);
-        if(in.k==1)c=c*(.94-.32*fres)+env*(.29+.79*fres)+spec*1.65+float3(.06,.09,.11)*powr(max(0.,N.y),4.);
+        if(f.sun.w>.5&&dist<32.){
+            float4 local=localReflection(ref,panorama);
+            if(f.shutter.w<1.)local=mix(localReflection(ref,previous),local,f.shutter.w);
+            float strength=local.a*(1.-smoothstep(14.,32.,dist));
+            env=mix(env,local.rgb*(1.17+.28*night),strength*.91);
+        }
+        if(in.k==4)return float4(env*.84+base*.09+spec*.76,.69+.26*fres);
+        if(in.k==1){
+            float facing=saturate(dot(N,V));
+            float coat=.17+.73*powr(1.-facing,3.);
+            float flake=powr(saturate(dot(ref,L)),26.)*light;
+            c=c*(.96-.42*coat)+env*(coat+.15+night*.14)+specLight*spec*1.54;
+            c+=base*flake*.31+float3(.055,.078,.099)*powr(max(0.,N.y),4.);
+        }
         if(in.k==3)c=mix(c,env,.46)+spec;
         if(in.k==8&&f.info.y<0){
             c+=env*.22;
@@ -319,6 +344,10 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         }
     }
     if(in.k==2||in.k==10)c=base*(in.k==2?1.89:1.14);
+    if(in.k==2&&base.r>.9&&base.g<.17&&base.b<.24){
+        // Saturated LED cores with a hot center under bloom.
+        c+=float3(1.7,.065,.028);
+    }
     if(in.k==2&&night>.5)c=mix(c,float3(dot(c,float3(.24,.62,.14))),.08);
     if(in.layer==11&&in.k==0){
         float transmission=powr(saturate(dot(L,-V)),3.)*light;
@@ -426,6 +455,29 @@ fragment float4 post(Screen in[[stage_in]],texture2d<float> image[[texture(0)]],
     float3 neighbors=image.sample(linearSampler,uv+float2(px.x,0)).rgb+image.sample(linearSampler,uv-float2(px.x,0)).rgb
                     +image.sample(linearSampler,uv+float2(0,px.y)).rgb+image.sample(linearSampler,uv-float2(0,px.y)).rgb;
     c+=clamp((c-neighbors*.25)*.12,-.025,.025);
+    // Camera travel over a short shutter interval, attenuated near the
+    // chase car and excluded on cockpit surfaces and distant sky.
+    if(dot(f.shutter.xyz,f.shutter.xyz)>.001){
+        constexpr sampler nearest(filter::nearest,address::clamp_to_edge);
+        float depth=z.sample(nearest,uv);
+        float3 world=unproject(uv,depth,f);
+        float4 prev=f.vp*float4(world+f.shutter.xyz,1.);
+        float edge=smoothstep(.145,.39,length(d*float2(1.35,.8)));
+        if(prev.w>2.25&&prev.w<74.&&edge>.001){
+            float2 motion=(prev.xy/prev.w*float2(.5,-.5)+.5-uv)*edge;
+            motion*=min(1.,.026/max(length(motion),.0001));
+            float3 sum=c;
+            float weight=1.;
+            for(int j=1;j<=6;j++){
+                float2 at=uv+motion*(float(j)/6.-.58);
+                float diff=abs(z.sample(nearest,at)-depth);
+                float w=1.-smoothstep(.006,.035,diff*prev.w);
+                sum+=image.sample(linearSampler,at,level(0)).rgb*w;
+                weight+=w;
+            }
+            c=sum/weight;
+        }
+    }
     float3 glow=0;
     for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
         float2 offset=float2(i,j);
@@ -471,7 +523,12 @@ fragment float4 post(Screen in[[stage_in]],texture2d<float> image[[texture(0)]],
     c=min(c,.69)+.31*(1.-exp(-excess/.31));
     float luma=dot(c,float3(.2126,.7152,.0722));
     bool night=f.info.y==2||(f.info.y>=5&&f.info.y<=8)||f.info.y==10;
-    c=mix(float3(luma),c,night?1.05:1.01);
+    // Filmic toe with cool shadows and warmer mids on the waterfront.
+    float shadows=1.-smoothstep(.03,.46,luma);
+    c+=.16*(c-.5)*c*(1.-c)*4.;
+    c=mix(float3(luma),c,night?1.12:1.045);
+    c+=shadows*float3(-.004,.009,.018);
+    if(f.info.y<=0)c+=float3(.047,.014,-.02)*luma*(1.-luma)*3.;
     c+=float3(.007,.013,.021)*(1.-smoothstep(.0,.48,luma))*(night?.84:.46);
     c+=float3(.022,.009,-.018)*smoothstep(.38,.88,luma)*(night?.12:1.);
     c+=(hash(in.pos.xy)-.5)/255.;

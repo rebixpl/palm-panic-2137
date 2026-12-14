@@ -61,16 +61,27 @@ def sign(p,txt,size,c,back=True,k=0):
     ob=bpy.context.object;f=ob.data;f.body=txt;f.align_x='CENTER';f.align_y='CENTER';f.size=size;f.extrude=.002;f.resolution_u=3
     bpy.ops.object.convert(target='MESH');return finish(bpy.context.object,c,k)
 def shell(rings,c,k=1,b=.04):
+    # Tighter loops at the sill and shoulder preserve the highlight lines.
+    profile=[(.82,0),(.93,.04),(.98,.13),(.997,.28),(.989,.51),
+             (1,.707),(1,.765),(.978,.858),(.927,.946),(.804,.99),(.47,1.032)]
+    profile+= [(0,1.044)]+[(-x,t) for x,t in reversed(profile)]
+    n=len(profile)
     vs=[];fs=[]
     for j,(y,w,base,top) in enumerate(rings):
-        for x,t in [(-.87,0),(.87,0),(1,.19),(1,.74),(.89,.97),(0,1.04),(-.89,.97),(-1,.74),(-1,.19)]:
+        for x,t in profile:
             vs.append((x*w,y,base+(top-base)*t))
         if j:
-            for i in range(9):
-                a=(j-1)*9+i;z=(j-1)*9+(i+1)%9
-                fs.append((a,a+9,z+9,z))
-    fs+=[tuple(range(9)),tuple(reversed(range(len(vs)-9,len(vs))))]
-    mesh('Coachwork',vs,fs,c,k,b)
+            for i in range(n):
+                a=(j-1)*n+i;z=(j-1)*n+(i+1)%n
+                fs.append((a,a+n,z+n,z))
+    fs+=[tuple(range(n)),tuple(reversed(range(len(vs)-n,len(vs))))]
+    o=mesh('Coachwork',vs,fs,c,k)
+    for face in o.data.polygons:face.use_smooth=True
+    edge=o.modifiers.new('Round nose and tail','BEVEL')
+    edge.width=b;edge.segments=4;edge.angle_limit=1.1
+    sub=o.modifiers.new('Continuous body curvature','SUBSURF')
+    sub.levels=1;sub.render_levels=1
+
 def driver(t,high):
     z=high;x=-.42
     ball((x,.27,z-.29),(.24,.18,.28),[0x1f7579,0x2364ad,0xd5355c,0x56b670][t])
@@ -107,6 +118,23 @@ def vehicle(i):
     belt=[1,.94,.826,1.0][i]
     shell([(-L,.838,.34,belt*.92),(-L+.18,w,.297,belt),(-1.43,w,.279,belt+.02),(0,w*.986,.27,belt),(1.41,w,.279,belt),(L-.22,w*.98,.31,belt-.061),(L,.80,.36,belt-.158)],paint)
     box((0,0,.323),(1.81,2.22,.202),black,0,.064)
+    # Recessed lower bumper with fins and rolled exhaust finishers.
+    box((0,-L+.009,.328),(1.6,.19,.155),rubber,0,.047)
+    box((0,-L-.081,.368),(1.49,.018,.016),chrome,3,.005)
+    for j in range(-3,4):
+        box((j*.136,-L+.008,.278),(.016,.259,.097),black,0,.006)
+    for d in (-1,1):
+        for j in range(2 if i==2 else 1):
+            x=d*(.564+j*.144)
+            bar((x,-L+.07,.299),(x,-L-.123,.299),.068,chrome,3)
+            bar((x,-L-.124,.299),(x,-L-.127,.299),.054,0x080912)
+        box((d*.69,-L-.056,.425),(.192,.024,.021),0xec1127,2,.009)
+        # Slim side skirt with a polished edge and mirror repeaters.
+        box((d*(w+.026),0,.29),(.088,1.995,.076),paint,1,.028)
+        box((d*(w+.071),0,.272),(.013,1.963,.012),chrome,3)
+        box((d*(w+.196),1.072,belt+.127),(.122,.016,.011),0xffbd63,2,.005)
+    if i!=3:
+        box((0,baseBack-.018,belt+.03),(.51,.036,.027),red,2,.009)
     # roof, glass and interior
     if i!=1:box((0,(roofBack+roofFront)*.5,h),(1.61,roofFront-roofBack+.15,.125),paint if i!=3 else white,1 if i!=3 else 0,.061)
     if i==1:
@@ -145,9 +173,9 @@ def vehicle(i):
         ball((s*(w+.109),1,belt+.131),(.16,.109,.083),paint,1)
         ball((s*(w+.112),.938,belt+.126),(.14,.059,.062),chrome,3)
         for y in (-1.424,1.424):
-            for j in range(12):
-                a=j*pi/12;d=a+pi/12
-                bar((s*(w+.014),y+.453*cos(a),.38+.453*sin(a)),(s*(w+.014),y+.453*cos(d),.38+.453*sin(d)),.032,black)
+            for j in range(20):
+                a=j*pi/20;d=a+pi/20
+                bar((s*(w+.014),y+.453*cos(a),.38+.453*sin(a)),(s*(w+.014),y+.453*cos(d),.38+.453*sin(d)),.022,rubber)
         box((s*.419,-.027,belt+.064),(.55,.215,.603),0x252333,0,.09)
         box((s*.419,-.035,belt+.283),(.297,.167,.224),0x252333,0,.077)
         # rear lamps and DRL
@@ -271,21 +299,43 @@ def vehicle(i):
         bar((.02,baseBack-.035,belt+.084),(.62,baseBack-.035,belt+.103),.016,black)
     driver(i,[1.251,1.105,.987,1.543][i])
 def wheel():
-    bar((-.144,0,0),(.144,0,0),.39,rubber)
+    def lathe(name,section,c,k=0):
+        v=[];faces=[];n=56
+        for j,(x,r) in enumerate(section):
+            for i in range(n):
+                a=2*pi*i/n
+                v.append((x,r*sin(a),r*cos(a)))
+                if j:
+                    u=j*n+i;t=j*n+(i+1)%n
+                    faces.append((u-n,t-n,t,u))
+        obj=mesh(name,v,faces,c,k)
+        for f in obj.data.polygons:f.use_smooth=True
+    section=[(.144,.268),(.151,.29),(.156,.318),(.151,.346),(.134,.372),(.107,.388),(.083,.394),
+             (.06,.394),(.056,.387),(.05,.387),(.046,.394),(.009,.394),(.006,.387)]
+    lathe('Radial tyre',section+[(-x,r) for x,r in reversed(section)],rubber)
     for s in (-1,1):
-        for r,t,c in [(.328,.149,black),(.286,.152,chrome),(.263,.16,black),(.091,.183,chrome),(.058,.194,black)]:
-            bar((s*(t-.019),0,0),(s*t,0,0),r,c,3 if c==chrome else 0)
-        bar((s*.16,0,0),(s*.162,0,0),.216,0x596275)
+        def rim(name,profile,c,k=0):
+            lathe(name,[(s*x,r) for x,r in profile],c,k)
+        rim('Rim flange',[(.01,.26),(.156,.26),(.163,.265),(.163,.277),(.152,.282),(.14,.28)],chrome,3)
+        rim('Raised sidewall',[(.154,.312),(.158,.314),(.158,.317),(.155,.319)],0x303343)
+        rim('Brake disc',[(.118,.01),(.12,.231),(.128,.231),(.13,.01)],0x606574)
+        for j in range(24):
+            a=pi*j/12
+            for r in (.19,.213):
+                box((s*.131,r*sin(a),r*cos(a)),(.003,.012,.012),black)
+        bar((s*.128,0,0),(s*.18,0,0),.079,chrome,3)
+        bar((s*.18,0,0),(s*.188,0,0),.045,black)
         for j in range(5):
             a=2*pi*j/5
-            box((s*.194,.073*sin(a),.073*cos(a)),(.02,.022,.022),0xe2e6ef,3,.003)
-        for j in range(10):
-            a=pi*j/5
-            box((s*.168,.162*sin(a),.162*cos(a)),(.027,.041,.217),chrome,3,.008,(-a+.13,0,0))
-    for j in range(40):
-        a=pi*j/20
+            box((s*.183,.061*sin(a),.061*cos(a)),(.019,.018,.018),0xd8dfea,3,.003)
+            for d in (-1,1):
+                angle=a+d*.126
+                box((s*.157,.165*sin(angle),.165*cos(angle)),(.036,.031,.222),chrome,3,.006,(-a-d*.205,d*.085,0))
+    for j in range(48):
+        a=pi*j/24
         for side in (-1,1):
-            box((side*.074,.385*sin(a),.385*cos(a)),(.134,.049,.016),0x2b2d42,0,0,(-a,0,.19*side))
+            box((side*.084,.391*sin(a),.391*cos(a)),(.066,.036,.009),0x212433,0,0,(-a,0,.29*side))
+
 def export(col):
     graph=bpy.context.evaluated_depsgraph_get();output=[bytearray(),bytearray()]
     for ob in col.objects:
