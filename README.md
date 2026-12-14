@@ -2,15 +2,20 @@
 
 Wybierz Volvo V70, białą taksówkę Janka, Chili GT albo Hot Dog Busa. Ścigaj się w porcie, na lotnisku i między neonami. W radiu leci Fala 21:37, a po napadzie na Bank Laguny rusza za tobą George Droid.
 
-**[Pobierz grę na Maca z Apple Silicon (ZIP, 9 MB)](https://github.com/rebixpl/palm-panic-2137/releases/latest/download/Palm-Panic-2137-macOS-arm64.zip)** · [Sterowanie i opis misji](palm2137/README.md)
+## Pobierz i zagraj
 
-Rozpakuj ZIP i otwórz **Palm Panic 2137.app**. Gra działa offline. Wymaga Maca z procesorem Apple Silicon i macOS 14 lub nowszym. Aplikacja jest podpisana lokalnie bez notaryzacji Apple, więc macOS może zablokować pierwsze uruchomienie. Możesz też zbudować grę ze źródeł poleceniem `make -C palm2137 run` z zainstalowanymi narzędziami programistycznymi Apple.
+| System | Pobierz ZIP | Po rozpakowaniu |
+| --- | --- | --- |
+| Windows 10 lub 11, x64, DirectX 11 | [Windows x64](https://github.com/rebixpl/palm-panic-2137/releases/latest/download/Palm-Panic-2137-Windows-x64.zip) | Otwórz folder gry i uruchom **PalmPanic2137.exe**. Pełny ekran włączysz przez **Alt + Enter** lub **F11**. |
+| macOS 14 lub nowszy, Apple Silicon | [Mac z Apple Silicon](https://github.com/rebixpl/palm-panic-2137/releases/latest/download/Palm-Panic-2137-macOS-arm64.zip) | Otwórz **Palm Panic 2137.app**. Pełny ekran włączysz przez **Cmd + Enter**. |
 
-**K** otwiera dziennik misji. Wybierz **George Droid**, zatwierdź Enterem i wystartuj z garażu. **W / S** to gaz i hamulec, **A / D** to skręt, **E** uruchamia osłonę w pościgu. **Cmd + Enter** przełącza pełny ekran.
+Rozpakuj całe archiwum. Gra działa offline. Wydanie Windows nie ma podpisu wydawcy, a aplikacja na Maca ma podpis lokalny bez notaryzacji Apple. Przy pierwszym uruchomieniu system może wyświetlić ostrzeżenie.
+
+**K** otwiera dziennik misji. Wybierz **George Droid**, zatwierdź Enterem i wystartuj z garażu. **W / S** to gaz i hamulec, **A / D** to skręt, **E** uruchamia osłonę w pościgu. [Sterowanie i opis misji](palm2137/README.md)
 
 ![Ucieczka Volvo przed George’em Droidem na Neonowej Mili](docs/poscig.png)
 
-Najnowsza wersja w C++ i Metal jest w [palm2137](palm2137/). Poniżej znajdziesz instrukcję pierwszej wersji w asemblerze ARM64, która została w głównym katalogu repozytorium.
+Najnowsza wersja w C++ dla Windows i macOS jest w [palm2137](palm2137/). Poniżej znajdziesz instrukcję pierwszej wersji w asemblerze ARM64, która została w głównym katalogu repozytorium.
 
 ---
 

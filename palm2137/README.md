@@ -4,11 +4,13 @@ W białej Corolli Janka ktoś zostawił słońce. Odwieź je przez port, lotnisk
 
 ## Uruchomienie
 
-Otwórz **Palm Panic 2137.app**. Aplikacja zawiera modele i nagrania. Po zbudowaniu działa offline. W garażu Enter otwiera pierwszy akt, a kolejny Enter rozpoczyna odliczanie. Tryb szybkiego wyścigu udostępnia od razu wszystkie trzy trasy.
+Pobierz [wydanie dla swojego systemu](https://github.com/rebixpl/palm-panic-2137/releases/latest) i rozpakuj cały ZIP. Na Windowsie otwórz **PalmPanic2137.exe**, a na Macu **Palm Panic 2137.app**. Zostaw pliki gry w tym samym folderze. Gra działa offline.
+
+W garażu Enter otwiera pierwszy akt, a kolejny Enter rozpoczyna odliczanie. Tryb szybkiego wyścigu udostępnia od razu wszystkie trzy trasy.
 
 | Klawisze | Działanie |
 | --- | --- |
-| ⌘ Enter lub zielony przycisk okna | Przełącz pełny ekran |
+| Windows Alt + Enter lub F11, macOS ⌘ Enter | Przełącz pełny ekran |
 | A / D lub strzałki w bok | Wybierz auto lub skręć |
 | J / L | Obróć auto w garażu |
 | C / R w garażu | Zmień lakier lub kolor felg |
@@ -54,6 +56,14 @@ Auta mają stylizowane proporcje. Dla białej taksówki punktem odniesienia był
 ## Projekt
 
 Kod rozgrywki, tras i interfejsu korzysta z C++20. Warstwa Objective-C++ obsługuje Cocoa, AVFoundation, CoreText i Metal. Metal kompiluje shadery w trakcie uruchamiania. Symulacja działa w stałym kroku 120 Hz. Zderzenia uwzględniają orientację auta, masę, prędkość względną i wysokość nad asfaltem. To zręcznościowe wyścigi na zamkniętych torach. Dialogi są nagrane wcześniej i reagują na zdarzenia w grze.
+
+### Windows x64
+
+Gra korzysta z Win32, Direct3D 11, XAudio2 oraz [minimp3](https://github.com/lieff/minimp3) do dekodowania MP3. Ustawienia i postępy trafiają do `%LOCALAPPDATA%\Palm Panic 2137\profil.txt`.
+
+Do kompilacji ze źródeł potrzebujesz Visual Studio 2022 z narzędziami C++, Windows SDK i Clang dla Windows. W Developer PowerShell dla x64 przejdź do katalogu `palm2137` i wykonaj `./windows/build.ps1`. Skrypt pobiera przypiętą wersję nagłówka minimp3, sprawdza jego SHA-256 i tworzy archiwum w `build/windows`. Opcja `PalmPanic2137.exe --test` sprawdza m.in. prezentację klatek, zapis profilu i symulację 12 wyścigów oraz zapisuje zrzuty z programowego renderera Direct3D WARP do podkatalogu `build`.
+
+### macOS
 
 Z tego folderu na Macu Apple Silicon z Xcode możesz wykonać poniższe polecenia.
 
