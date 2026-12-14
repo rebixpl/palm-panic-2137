@@ -34,3 +34,7 @@ inspect-scenery:
 .PHONY: island
 island:
 	"$(BLENDER)" -b --factory-startup --python-exit-code 1 --python art/island.py
+
+.PHONY: party
+party:
+	"$(BLENDER)" -b --factory-startup --python-exit-code 1 --python art/party.py

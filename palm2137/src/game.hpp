@@ -57,10 +57,10 @@ inline float rampY(float u){return rampHeight*u*u*(1.65f-.65f*u);}
 inline float rampSlope(float u){return rampHeight/rampLength*u*(3.3f-1.95f*u);}
 enum Page {Home,MapPage,Jobs,Options};
 constexpr const char* stations[]={"Fala 21:37","Sama muzyka","Wyłączone"};
-constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie","George Droid","Kurs bez paragonu"};
-constexpr const char* tasks[]={"Zbierz 3 rolki w 60 sekund","Wyląduj po 2 skokach z ramp","Zatrąb przy 3 żółtych przystankach","Wywieź łup i unikaj czerwonych pasów","Dopłyń na wyspę i wygraj wyścig"};
-constexpr const char* details[]={"Jan Paweł II w obiektywie","Licencja pilota zastępczego","Janek ma trzy kursy naraz","Napad na Bank Laguny","Wyspa Epsteina   /   Amfibia"};
-constexpr const int targets[]={3,2,3,1,1};
+constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie","George Droid","Kurs bez paragonu","Diddy Oil Party","Epstein Files"};
+constexpr const char* tasks[]={"Zbierz 3 rolki w 60 sekund","Wyląduj po 2 skokach z ramp","Zatrąb przy 3 żółtych przystankach","Wywieź łup i unikaj czerwonych pasów","Dopłyń na wyspę i wygraj wyścig","Rozkręć imprezę i uratuj Jeffreya","Zabierz akta i wróć do Vice City"};
+constexpr const char* details[]={"Jan Paweł II w obiektywie","Licencja pilota zastępczego","Janek ma trzy kursy naraz","Napad na Bank Laguny","Wyspa Epsteina   /   Amfibia","DJ Hawking   /   Dwie misje","Lochy   /   Ucieczka"};
+constexpr const int targets[]={3,2,3,1,1,2,3};
 constexpr int dj=44, optionCount=8;
 struct Settings {
     int level=1,sensitivity=1,station=0,done=0;
@@ -69,7 +69,7 @@ struct Settings {
 struct Gate {float s,x;Pickup kind;int taken=-1;};
 struct Track {
     static constexpr int N=640;
-    bool sea=false;
+    bool sea=false,reverse=false;
     Station nodes[N];float length=1,step=1,width=8;
     vector<Gate> gates;
     Station at(float s)const;
@@ -89,7 +89,7 @@ struct Game : Settings {
     float nextDJ=0;
     bool flying=false,cockpit=false;
     bool flyover()const{return map==3&&count>3&&mode==Race;}
-    bool inside()const{return cockpit&&!flyover()&&(mode==Race||mode==Paused)&&!held[11]&&!(chase()&&count>1.3f);}
+    bool inside()const{return !walking()&&cockpit&&!flyover()&&(mode==Race||mode==Paused)&&!held[11]&&!(chase()&&count>1.3f);}
     float rpm=850,load=0,shift=0,landing=0,pop=0,steerRate=0;
     float exhaustPulse()const{
         if(flying||ramp>=0||landing>0||pop<.19f)return 0;
@@ -102,9 +102,9 @@ struct Game : Settings {
     int gear=1;
     void drivetrain(float dt,bool gas,bool brake);
     vector<int> playlist;
-    array<int,60> played{};
+    array<int,size(speech)> played{};
     int serial=1;
-    int route()const{return job==4?3:job>=0?min(job,2):story?profile.stage:profile.map;}
+    int route()const{return job>=4?3:job>=0?min(job,2):story?profile.stage:profile.map;}
     void click(float x,float y);
     void setting(int d);
     void chatter(initializer_list<int> ids,bool force=false);
@@ -113,7 +113,19 @@ struct Game : Settings {
     void drive(float dt);
     void rivals(float dt);
     void collide();
-    bool sailing()const{return job==4&&map==4;}
+    bool sailing()const{return map==4||map==7;}
+    bool walking()const{return map==5||map==6||map==8;}
+    bool intro()const{return map==5&&sceneTime<10;}
+    float sceneTime=0,walkAngle=0,stride=0,spray=0,hidden=0;
+    V foot={},guest={};
+    int collected=0;
+    void enterScene(int id);
+    void walk(float dt);
+    V guard(int i)const;
+    V objective()const;
+    bool covered()const;
+    static constexpr V spots[]={{-9,0,3},{7,0,1},{0,0,-5}};
+    static constexpr V crates[]={{-6,0,3},{5,0,-2},{-5,0,-6}};
     int buoys=0;
     void sail(float dt);
     bool chase()const{return job==3;}
@@ -144,4 +156,4 @@ struct Game : Settings {
     void honk(bool flock);
     void burst(int color,int amount);
 };
-enum FX{Loot=80,Honk,Turbo,Crash,CountdownBeep,Jet,Win,Click,Reactor,Boom,Alarm};
+enum FX{Loot=80,Honk,Turbo,Crash,CountdownBeep,Jet,Win,Click,Reactor,Boom,Alarm,Slide,Sunset,Night,Disco,Squirt,Files,Surf};

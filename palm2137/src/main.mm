@@ -46,12 +46,13 @@ struct Sound {
         for(int j=0;j<8;j++)load(Loot+j,names[j]);
         load(Reactor,@"reactor");load(Boom,@"boom");load(Alarm,@"alarm");
         startMotor();load(91,@"slide",true);load(92,@"sunset",true);load(93,@"night",true);
+        load(Disco,@"disco",true);load(Squirt,@"squirt");load(Files,@"file");load(Surf,@"surf",true);
     }
     void update(Game& g,bool active){
-        int next=g.mode!=Garage&&g.map==2?93:92;
+        int next=g.mode==Garage?Sunset:g.map==5?Disco:g.map==2||g.map>=6?Night:Sunset;
         bool off=g.mute||!active;
         if(next!=loop){if(loop>=0)[clips[loop] pause];loop=next;}
-        controls->set(g,!off,g.radio>0);
+        controls->set(g,!off&&!g.walking(),g.radio>0);
         if(off||g.mode==Paused){
             if(!paused){for(auto p:clips)[p pause];paused=true;}
             g.audio.clear();return;
@@ -65,7 +66,7 @@ struct Sound {
                 speaker=-1;if(i==99)continue;
                 speaker=i;clips[Click].volume=.11;clips[Click].currentTime=0;[clips[Click] play];
             }
-            auto a=clips[i];a.currentTime=0;a.volume=i<int(size(speech))?.99f:i==Click?.14f:i==Win?.37f:i==Reactor?.089f:i==Boom?.36f:i==Alarm?.44f:.55f;[a play];
+            auto a=clips[i];a.currentTime=0;a.volume=i==62?.34f:i==64?.48f:i==Files?.83f:i<int(size(speech))?.99f:i==Click?.14f:i==Win?.37f:i==Reactor?.089f:i==Boom?.36f:i==Alarm?.44f:.55f;[a play];
         }
         g.audio.clear();
         bool talking=speaker>=0&&clips[speaker].playing;
@@ -73,6 +74,10 @@ struct Sound {
         else if(!clips[loop].playing)[clips[loop] play];
         clips[loop].volume=talking?.108f:.305f;
         clips[91].volume=talking?.077f:.143f;
+        if(g.sailing()&&g.mode==Race&&g.v>2){
+            clips[Surf].volume=(talking?.09f:.25f)*min(1.f,g.v/36);
+            if(!clips[Surf].playing)[clips[Surf] play];
+        }else [clips[Surf] pause];
         if(g.mode==Race&&g.charge>0){if(!clips[91].playing)[clips[91] play];}
         else if(clips[91].playing)[clips[91] pause];
     }

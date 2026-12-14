@@ -296,7 +296,7 @@ def export(col):
             for loop in tri.loops:
                 v=model@m.vertices[m.loops[loop].vertex_index].co
                 n=(normal@m.corner_normals[loop].vector).normalized()
-                out.extend(struct.pack('<6fII',v.x,v.z,-v.y,n.x,n.z,-n.y,ob['rgb'],ob['kind']))
+                out.extend(struct.pack('<6fII',v.x,v.z,-v.y,n.x,n.z,-n.y,(m.attributes['portrait'].data[m.loops[loop].vertex_index].value if 'portrait' in m.attributes else ob['rgb']),ob['kind']))
         obj.to_mesh_clear()
     with open(os.path.join(root,'assets',col.name+'.mesh'),'wb') as f:
         f.write(struct.pack('<II',*[len(data)//32 for data in output]))

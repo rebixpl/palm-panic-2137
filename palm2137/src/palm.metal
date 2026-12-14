@@ -1,6 +1,6 @@
 #include <metal_stdlib>
 using namespace metal;
-struct Frame {float4x4 vp,light,inv;float4 eye,sun,info;};
+struct Frame {float4x4 vp,light,inv;float4 eye,sun,info,wake;};
 struct Instance {float4x4 model;float4 paint;};
 struct Vertex {packed_float3 p,n;uint col,k;};
 struct Out {float4 pos[[position]];float3 w,n,color;uint k [[flat]];float2 mirrorUV;};
@@ -25,7 +25,7 @@ float noise(float2 p){
     return mix(mix(hash(q),hash(q+float2(1,0)),u.x),mix(hash(q+float2(0,1)),hash(q+1.),u.x),u.y);
 }
 float3 sky(float3 d,constant Frame &f){
-    float h=max(0.,d.y);bool night=f.info.y==2,day=f.info.y==1||f.info.y>=3;
+    float h=max(0.,d.y);bool night=f.info.y==2||f.info.y>=5,day=f.info.y==1||f.info.y==3||f.info.y==4;
     float3 high=night?float3(.016,.017,.096):day?float3(.11,.38,.84):float3(.15,.081,.43);
     float3 mid=night?float3(.15,.064,.39):day?float3(.27,.72,1.):float3(.95,.218,.44);
     float3 low=night?float3(.65,.098,.38):day?float3(1,.84,.61):float3(1.38,.54,.27);
@@ -53,12 +53,12 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     }
     float3 p=in.w,N=normalize(in.n),V=normalize(f.eye.xyz-p),L=f.sun.xyz;
     if(dot(V,N)<0)N=-N;
-    float dist=length(f.eye.xyz-p),night=float(f.info.y==2),time=f.eye.w;
+    float dist=length(f.eye.xyz-p),night=float(f.info.y==2||f.info.y>=5),time=f.eye.w;
     float3 base=in.color,ref=reflect(-V,N);
     float fres=powr(saturate(1-dot(N,V)),3.);
     float3 specLight=mix(float3(1,.83,.65),float3(.64,.77,1.),night);
     float3 fog=mix(float3(.97,.51,.47),float3(.216,.11,.41),night);
-    if(f.info.y==1||f.info.y>=3)fog=float3(.71,.81,.94);
+    if(f.info.y==1||f.info.y==3||f.info.y==4)fog=float3(.71,.81,.94);
     float3 c;
     float4 shadow=f.light*float4(p+N*.032,1);
     float2 uv=shadow.xy*float2(.5,-.5)+.5;
@@ -71,11 +71,33 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     float3 ambient=mix(float3(.54,.56,.71),float3(.37,.32,.61),night)+.13*N.y;
     c=base*(ambient+specLight*(.59*lambert));
     if(in.k==6){
-        float w=noise(p.xz*float2(.73,2.4)+time*.67)+.56*noise(p.zx*float2(.49,.12)-time*.41);
-        float flare=powr(max(0.,dot(normalize(ref+float3(.12*(w-.77),.07*w,.02)),normalize(float3(.32,.147,-1)))),65.);
-        c=mix(float3(.025,.55,.63),float3(.033,.077,.24),night)*(.57+.36*w);
-        c+=flare*float3(1,.43,.25)*smoothstep(.52,.98,w)*1.6;
-        c+=float3(.28,.65,.79)*smoothstep(1.19,1.52,w)*.46;
+        float2 q=p.xz;
+        float2 slope=float2(0);
+        float2 dir=float2(.81,.586);
+        float freq=.82,amp=.087;
+        for(int i=0;i<6;i++){
+            slope+=dir*cos(dot(q,dir)*freq+time*(1.4+sqrt(freq)))*amp;
+            dir=float2(dir.x*.36-dir.y*.933,dir.x*.933+dir.y*.36);
+            freq*=1.83;amp*=.81;
+        }
+        float ripple=noise(q*float2(2.1,6.3)+time*1.7);
+        slope+=(ripple-.5)*.11;
+        float3 wn=normalize(float3(slope.x,1,slope.y));
+        float3 ray=reflect(-V,wn);
+        float fr=.035+.74*powr(1-saturate(dot(V,wn)),4.);
+        float shoal=smoothstep(495.,635.,abs(q.y-895.));
+        float3 water=mix(float3(.012,.153,.245),float3(.025,.55,.49),shoal);
+        water=mix(water,float3(.016,.047,.128),night);
+        float glint=powr(saturate(dot(ray,normalize(float3(.32,.147,-1)))),180.);
+        c=mix(water*(.85+.22*ripple),sky(float3(ray.x,abs(ray.y),ray.z),f),fr);
+        c+=glint*float3(1,.79,.51)*1.6;
+        float2 trail=(q-f.wake.xy)*f.wake.z;
+        if(f.wake.w>0&&trail.y>0&&trail.y<27){
+            float d=abs(trail.x)-1.4-.26*trail.y;
+            float foam=(1-smoothstep(.04,1.2+trail.y*.052,abs(d+ripple*.78)));
+            foam+=.62*(1-smoothstep(.25,1.35,abs(abs(trail.x)-1.32)))*exp(-trail.y*.11);
+            c=mix(c,float3(.79,.97,1),saturate(foam*(.38+ripple)*f.wake.w*(1-trail.y/27)));
+        }
     }
     if(in.k==7&&abs(N.y)<.8){
         float2 grid=float2((p.x+p.z)*.53,p.y*.46);
@@ -95,7 +117,7 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         if(in.k==4)return float4(env*.49+base*.18+spec*.6,.48+.4*fres);
         if(in.k==1)c=c*(1.06-.22*fres)+env*(.17+.59*fres)+spec*1.65+float3(.1,.18,.23)*powr(max(0.,N.y),4.);
         if(in.k==3)c=mix(c,env,.46)+spec;
-        if(in.k==8){
+        if(in.k==8&&f.info.y<0){
             c+=env*.22;
             float2 d=p.xz-float2(1.43,0);
             c+=float3(.09,.43,.48)*exp(-abs(length(d)-3.31)*5.)+float3(.43,.11,.19)*exp(-abs(p.z+5.9)*.81);
@@ -111,6 +133,7 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         c+=night*float3(.143,.054,.21)*(.3+noise(p.xz*.39));
     }
     if(in.k==2||in.k==10)c=base*(in.k==2?1.87:1.28);
+    if(in.k==13)c=base*base*.72+base*.16;
     if(in.k==11){
         float flame=noise(p.xz*.87+float2(p.y*.35,time*3.))+noise(p.xy*1.5-time*2.)*.47;
         float heat=saturate(.64*dot(N,V)+1.2*flame-.63);
@@ -118,6 +141,10 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         c=mix(c,float3(2.,1.43,.32),smoothstep(.52,.98,heat));
     }
     if(in.k==9)return float4(.01,.012,.038,.74);
+    if(f.info.y==6&&in.k!=2&&in.k!=10){
+        float2 delta=float2(abs(p.x)-5,p.z+7);
+        c*=.81+float3(1.,.51,.19)*exp(-dot(delta,delta)*.045)*(.94+.05*sin(6*time));
+    }
     float haze=1-exp(-dist*dist*(f.info.y<0?.000031:f.info.y>=3?.000004:.000012));
     if(f.info.y==3&&f.eye.y>200)haze*=.12;
     return float4(mix(c,fog,haze*.95),1);

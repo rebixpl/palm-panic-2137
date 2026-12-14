@@ -18,13 +18,14 @@ struct Mesh {
 inline V point(M m,V p){return simd_mul(m,vec(p,1)).xyz;}
 inline M mul(M a,M b){return simd_mul(a,b);}
 enum Model {Wagon,Taxi,Sport,Bus,Wheel,World,Crate,Jetliner,Shard,Torus,Shade,Needle,Roll,Ferris,Mech,Arm,Leg,Fire,Block,Bank,Exhibit,Bridge,
-    Hotel,Marlin,Flamingo,Control,Hangar,Cinema,Spire,Coconut,Island,Pontoon,
+    Hotel,Marlin,Flamingo,Control,Hangar,Cinema,Spire,Coconut,Island,Pontoon,Dancer,Host,Agent,Fox,MC,Patrol,Stride,Oil,Club,
     Dash0,Dash1,Dash2,Dash3,Steer0,Steer1,Steer2,Steer3,Count};
 Mesh prop(Model which,const string& assetRoot="assets");
 struct Draw{Model model;M pose;int color=0;int rim=0;};
 struct Scene {
     vector<Draw> list;
     V eye,aim,mirrorEye,mirrorAim;float lens;
+    void party(const Game& g);
     void city(const Game& g);
     void interior(const Game& g,M car);
     void car(int id,int color,M m,float dist,float steer,int rim);

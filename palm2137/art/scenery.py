@@ -412,21 +412,29 @@ def cabin(i):
     save(-9+3*i,-21)
 
 start("pontoon")
-for y in [-1.6,1.6]:
-    bar((0,y,.04),(0,y,.29),.3,ink)
-bar((0,-2.05,0),(0,1.83,0),.302,0xf16b26)
-ball((0,-2.05,0),(.302,.23,.302),ink)
-ball((0,1.83,.04),(.302,.61,.32),0xf16b26)
-for y in [-1.93,-1.69,1.55,1.78]:
-    bar((0,y,0),(0,y+.09,0),.312,cream)
+# Streamlined inflatable chambers with an upswept bow and stern waterjet.
+sections=[(-2.39,.16,.025),(-2.31,.284,0),(-2.13,.345,0),(-1.6,.358,0),
+          (1.38,.358,0),(1.85,.34,.075),(2.18,.27,.15),(2.46,.133,.28),(2.54,.02,.34)]
+vs=[(r*cos(j*pi/10),y,h+.91*r*sin(j*pi/10)) for y,r,h in sections for j in range(20)]
+for a in range(len(sections)-1):
+    for j in range(20):
+        l=a*20+j;r=a*20+(j+1)%20
+        mesh("Tube",[vs[q] for q in [l,l+20,r+20,r]],[(0,1,2,3)],ink if j>=10 or a==0 else 0xff6723)
+for y in [-1.96,-1.81,1.15,1.3]:
+    ring=torus((0,y,0),.357,.019,cream,0,True)
+    ring.scale.z=.91
 for d in (-1,1):
-    bar((d*.297,-2.04,0),(d*.297,1.83,0),.032,ink)
-    bar((d*.23,-1.67,.24),(d*.23,1.58,.24),.023,cream)
-    for y in [-1.65,-.6,.6,1.55]:box((d*.223,y,.195),(.083,.084,.116),dark,0,.02)
-box((0,0,.286),(.32,3.12,.065),ink,0,.031)
-for j in range(14):box((0,-1.39+.21*j,.319),(.29,.063,.011),dark)
-torus((0,-2.226,0),.17,.029,steel,3,True)
-bar((0,-2.24,0),(0,-2.29,0),.105,dark)
+    for y in [-1.38,-.3,.77]:
+        box((d*.273,y,.21),(.086,.124,.092),ink,0,.02)
+        bar((d*.286,y,.24),(d*.286,y+.37,.24),.023,cream)
+    bar((d*.35,-2.1,0),(d*.35,1.55,0),.026,ink)
+box((0,0,.314),(.33,3.05,.062),dark,0,.024)
+for j in range(14):box((0,-1.39+.21*j,.35),(.295,.073,.015),ink)
+bar((0,-2.24,0),(0,-2.47,0),.204,ink)
+torus((0,-2.466,0),.192,.02,steel,3,True)
+torus((0,-2.49,0),.142,.012,ice,2,True)
+for j in range(6):
+    bar((0,-2.48,0),(.13*sin(j*pi/3),-2.48,.13*cos(j*pi/3)),.018,steel)
 save(8,-18)
 for i in range(4):cabin(i)
 bpy.context.preferences.filepaths.save_version=0

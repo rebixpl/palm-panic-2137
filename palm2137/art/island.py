@@ -34,14 +34,31 @@ for x,z,w,h in data['buildings']:
         for i in range(9):box((x,y,level+i*.85),(11,11,.86),0xf9eed7 if i%2 else 0x2879bd)
         box((x,y,level+7.5),(12,12,.72),0xfbe9cc)
         g.ball((x,y,level+7.6),(4.2,4.2,3.8),0xeeb644)
-        for d in [-5,5]:
-            for a in [-5,5]:bar((x+d,y+a,level),(x+d,y+a,level+8),.4,0xffefcc)
+        box((x,y-10,level-.22),(22,18,.4),0xfff0cf)
+        for j in range(9):box((x,y-7-j*1.25,level+.012),(11,.53,.03),0xc75146)
+        for d in [-1,1]:
+            box((x,y+d*5.53,level+2.35),(3.4,.15,4.7),0x95562e)
+            bar((x,y+d*5.54,level+4.7),(x,y+d*5.64,level+4.7),1.69,0xb6753d)
+            for j in range(15):
+                a=j*math.pi/14
+                bar((x+1.7*math.cos(a),y+d*5.61,level+4.7+1.7*math.sin(a)),(x+2.41*math.cos(a),y+d*5.61,level+4.7+2.41*math.sin(a)),.154,0x2458ad if j%2 else 0xfff3e5)
+            for h in [1.3,3.8]:box((x,y+d*5.68,level+h),(3.25,.13,.21),0x392745)
+            for j in range(6):box((x+d*5.55,y-5+j*1.88,level+3.4),(.16,.11,6.8),0xfff6e2)
         continue
     H=level+(6 if w>16 else 3.6)
     box((x,y,H/2),(w,h,H),0xffedcf)
     box((x,y,H-1.6),(w+.1,h+.1,1.6),0x22657a)
     box((x,y,H),(w+1,h+1,.45),0xfff9e3)
-    mesh('Hip roof',[(x+dx*(w/2+.5),y+dy*(h/2+.5),H)for dx,dy in [(-1,-1),(1,-1),(1,1),(-1,1)]]+[(x,y,H+min(w,h)*.33)],[(j,(j+1)%4,4)for j in range(4)],0x53c8bb)
+    # Shaded balconies, individual mullions, awnings and veranda rails.
+    for d in [-1,1]:
+        box((x,y+d*(h/2+.63),H-2.51),(w+1,1.49,.18),0xf9dfaa)
+        box((x,y+d*(h/2+1.23),H-1.6),(w+.79,.09,.11),0x593d38)
+        for j in range(max(2,round(w/2))+1):
+            X=x-w/2+j*w/max(2,round(w/2))
+            box((X,y+d*(h/2+.09),H-1.55),(.19,.21,2.7),0xffefd7)
+            box((X,y+d*(h/2+1.23),H-2.04),(.08,.08,.92),0x754936)
+        box((x+d*w*.51,y,H-1.78),(.18,h*.91,.15),0xffdfae)
+    mesh('Hip roof' ,[(x+dx*(w/2+.5),y+dy*(h/2+.5),H)for dx,dy in [(-1,-1),(1,-1),(1,1),(-1,1)]]+[(x,y,H+min(w,h)*.33)],[(j,(j+1)%4,4)for j in range(4)],0x53c8bb)
     for d in [-1,1]:
         for a in [-1,1]:box((x+d*w*.49,y+a*h*.49,H/2),(.42,.42,H),0xffefd7)
 bpy.context.view_layer.update()

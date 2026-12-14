@@ -1,8 +1,8 @@
 #include "game.hpp"
 void Track::make(int id){
-    sea=id==4;
+    reverse=id==7;sea=id==4||reverse;
     if(sea){
-        length=644;width=23;step=length/N;gates.clear();
+        length=615;width=23;step=length/N;gates.clear();
         for(int i=0;i<N;i++)nodes[i]=at(i*step);
         for(int j=0;j<5;j++)gates.push_back({126.f+j*104,float(array<int,5>{0,-9,7,-6,3}[j]),Pad});
         return;
@@ -52,7 +52,11 @@ void Track::make(int id){
     }
 }
 Station Track::at(float s)const{
-    if(sea)return {V{-342,2.4f*(1-smooth((s-16)/55))+.055f,900-s},V{0,0,-1},V{1,0,0},0};
+    if(sea){
+        float u=reverse?length-s:s,d=reverse?-1.f:1.f;
+        float y=.025f+2.4f*(1-smooth((u-16)/55))+2.6f*smooth((u-576)/35);
+        return {V{-342,y,900-u},V{0,0,-d},V{d,0,0},0};
+    }
     float j=wrap(s/step,N);int i=int(j)%N;float f=j-floorf(j);auto &a=nodes[i],&b=nodes[(i+1)%N];
     V d=norm(a.dir+(b.dir-a.dir)*f);
     return {a.p+(b.p-a.p)*f,d,norm(cross3(d,up)),a.bend+(b.bend-a.bend)*f};
@@ -95,6 +99,7 @@ void Game::start(bool brief,bool landed){
         erase_if(road.gates,[](auto& g){return g.kind==Cone||g.kind==Box;});
         item=3;sound(Reactor);
     }
+    if(job>=5){enterScene(job==5?5:6);return;}
     if(job==4){
         if(landed){item=buoys>=3?1:0;note(item?"NITRO NA START   /   E":"WYGRAJ WYŚCIG NA WYSPIE");toast=5;}
         if(!brief)sound(CountdownBeep);
@@ -153,7 +158,7 @@ void Game::key(int k){
     }
     if(page!=Home){
         if(k==53){page=Home;return;}
-        int n=page==Options?optionCount:page==Jobs?6:3;
+        int n=page==Options?optionCount:page==Jobs?8:3;
         if(dy||(dx&&page!=Options)){cursor=(cursor+n+(dy?dy:dx))%n;sound(Click);}
         else if(page==Options&&(dx||ok||k==49))setting(dx?dx:1);
         else if(ok||k==49){
@@ -183,10 +188,18 @@ void Game::key(int k){
         if(mode==Results&&story&&won){profile.stage=map;dirty=true;}
         start(false,job==4&&map==3);return;
     }
+    if(mode==Results&&ok&&won&&(job==4||job==5)){
+        job++;start(false);return;
+    }
     if(mode==Results&&ok){if(story&&won&&map<2)start(true);else if((story||job>=0)&&!won)start(false,job==4&&map==3);else garage();return;}
     if(mode==Paused){if(k==35||ok)mode=Race;return;}
     if(mode!=Race)return;
     if(k==35){pause();return;}
+    if(walking()){
+        if(map==8&&ok)sceneTime=max(sceneTime,2.6f);
+        if(intro()&&ok){sceneTime=10;radio=0;talk=-1;sound(99);}
+        return;
+    }
     if(count>0)return;
     if(call>0&&(k==18||k==19)){
         call=0;support=k==18?2:3;
@@ -215,7 +228,7 @@ void Game::finish(bool success){
     if(won&&story)profile.stage=(map+1)%3;
     if(won&&job>=0)done|=1<<job;
     dirty=true;sound(won?Win:Crash);
-    if(job==4){radio=0;talk=-1;return;}
+    if(job>=4){radio=0;talk=-1;return;}
     if(chase())say(won?55:58,true);
     else if(!won)chatter({12,42,43},true);
     else say(job>=0?37+2*job:story?3+map:5,true);
@@ -256,6 +269,7 @@ void Game::tick(float dt){
         return;
     }
     if(mode!=Race)return;
+    if(walking()){walk(dt);return;}
     if(count>0){
         int old=ceilf(count);count=max(0.f,count-dt);
         if(count<=3&&int(ceilf(count))!=old)sound(count==0?Loot:CountdownBeep);

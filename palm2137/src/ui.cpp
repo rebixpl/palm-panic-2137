@@ -17,7 +17,7 @@ void Game::click(float x,float y){
     if(page!=Home){
         if(y>686){key(x>880?36:53);return;}
         if(page==MapPage&&x>=105&&x<1335&&y>=205&&y<636){cursor=(x-105)/410;key(36);}
-        if(page==Jobs&&x>115&&x<1325&&y>=210&&y<666){cursor=(y-210)/76;key(36);}
+        if(page==Jobs&&x>115&&x<1325&&y>=210&&y<666){cursor=(y-210)/57;key(36);}
         if(page==Options&&x>244&&x<1196&&y>=202&&y<666){cursor=(y-202)/58;setting(x<720?-1:1);}
         return;
     }
@@ -86,16 +86,16 @@ void UI::draw(const Game& g,int width,int height){
                 text(x+24,599,18,c,p.best[i]?"Rekord    "+timer(p.best[i]):"Brak rekordu");
             }
         }else if(g.page==Jobs){
-            for(int i=0;i<6;i++){
-                bool on=i==g.cursor,done=i>0&&(g.done&(1<<(i-1)));int y=210+i*76;
+            for(int i=0;i<8;i++){
+                bool on=i==g.cursor,done=i>0&&(g.done&(1<<(i-1)));int y=210+i*57;
                 int c=i==4?red:i==1?lemon:sea;
-                panel(115,y,1210,71,on?0x253e59:slate);panel(115,y,on?9:3,71,c);
-                bold(145,y+21,28,c,"0"+to_string(i+1));
-                bold(219,y+12,26,cream,i?jobs[i-1]:events[p.stage],345);
-                text(220,y+41,17,muted,i?details[i-1]:"Fabuła   /   Akt "+to_string(p.stage+1));
-                text(592,y+15,21,cream,i?tasks[i-1]:goals[p.stage],468);
-                text(593,y+42,16,c,tracks[i==5?3:i?min(i-1,2):p.stage]);
-                center(1191,y+29,17,on?cream:muted,done?"ZALICZONO":g.job==i-1&&(i||g.story)?"AKTYWNA":i==5?"AMFIBIA":i==4?"POŚCIG":"WYBIERZ",175);
+                panel(115,y,1210,53,on?0x253e59:slate);panel(115,y,on?9:3,53,c);
+                bold(145,y+10,26,c,"0"+to_string(i+1));
+                bold(219,y+1,23,cream,i?jobs[i-1]:events[p.stage],345);
+                text(220,y+29,15,muted,i?details[i-1]:"Fabuła   /   Akt "+to_string(p.stage+1));
+                text(592,y+4,19,cream,i?tasks[i-1]:goals[p.stage],468);
+                text(593,y+29,15,c,tracks[i>=5?3:i?min(i-1,2):p.stage]);
+                center(1191,y+16,17,on?cream:muted,done?"ZALICZONO":g.job==i-1&&(i||g.story)?"AKTYWNA":i>=6?"PIESZO":i==5?"AMFIBIA":i==4?"POŚCIG":"WYBIERZ",175);
             }
         }else{
             const char* labels[]={"Poziom rywali","Wyrównywanie tempa rywali","Czułość kierownicy","Radio","Napisy","Wyciszenie","Licznik FPS","Synchronizacja pionowa"};
@@ -139,10 +139,41 @@ void UI::draw(const Game& g,int width,int height){
         text(183,668,17,sea,g.job>=0?"MISJA   /   "+string(jobs[g.job]):g.story?"FABUŁA   /   AKT 0"+to_string(map+1):"SZYBKI WYŚCIG");
         bold(182,695,29,cream,tracks[map],345);
         text(555,674,19,cream,g.job>=0?tasks[g.job]:g.story?goals[map]:"W / S    Zmień trasę",400);
-        text(555,709,17,muted,map==3?"Marina   /   644 m przeprawy   /   1 okrążenie":p.best[map]?"Rekord    "+timer(p.best[map]):"Rekord    --:--.--");
+        text(555,709,17,muted,g.job>=5?"WASD    Ruch    /    E    Akcja":map==3?"Marina   /   615 m przeprawy   /   1 okrążenie":p.best[map]?"Rekord    "+timer(p.best[map]):"Rekord    --:--.--");
         panel(1000,655,380,92,lemon,1,16);bold(1035,669,49,ink,"START");text(1266,694,18,ink,"ENTER  >");
         panel(-700,759,3000,70,ink,.91);
         text(55,773,17,cream,"TAB    Zmień tryb       K    Misje       T    Radio   /   "+string(stations[g.station])+"       M    Dźwięk       F    FPS       "+fullscreenKey+" + Enter    Pełny ekran       Q    Wyjdź",1332);
+    }
+    else if(g.walking()){
+        if(g.mode==Paused){
+            panel(-900,-900,3400,2900,ink,.8);nav();
+            center(720,277,64,cream,"PAUZA",700);
+            center(720,393,24,sea,"P   Wznów     /     R   Od nowa     /     ESC   Garaż",810);
+        }else if(g.mode==Results){
+            panel(68,122,590,272,ink,.96);
+            text(104,155,20,sea,"PALM PANIC    /    FIKCJA SATYRYCZNA");
+            bold(101,194,44,cream,g.job==5?"Jeffrey uratowany!":"Akta w taksówce!",510);
+            text(104,263,21,lemon,g.job==5?"DJ Hawking znalazł przejście pod sceną.":"Vice City. Janek doliczył bagaż.",505);
+            bold(104,322,25,sea,g.job==5?"ENTER    ZEJDŹ DO LOCHÓW":"ENTER    GARAŻ");
+        }else if(g.intro()){
+            panel(-500,-600,2440,665,ink);panel(-500,748,2440,700,ink);
+            text(60,22,18,sea,"LITTLE SAINT JAMES    /    FIKCJA SATYRYCZNA");
+            text(1190,22,18,cream,"ENTER    POMIŃ");
+        }else{
+            panel(40,38,478,116,ink,.94);panel(40,38,6,116,sea);
+            string title=g.map==8?"VICE CITY   /   PORT":g.map==6?"EPSTEIN FILES   /   LOCHY":g.phase?"02   /   ESKORTA":"01   /   DIDDY OIL PARTY";
+            string goal=g.map==8?(g.hidden>=2?"Dotrzyj do białej taksówki":"Ukryj się za skrzynią na 2 sekundy"):
+                g.phase==2?"Wejdź do różowej bramy":g.phase==1?"Podejdź do Jeffreya":
+                string(g.map==6?"E    Zabierz teczki    ":"E    Polej parkiety    ")+to_string(g.progress)+" / 3";
+            bold(64,53,24,sea,title,423);text(64,97,23,cream,goal,430);
+            if(g.map==8)panel(60,139,424*g.hidden*.5f,5,lemon);
+            panel(1001,38,399,85,ink,.91);
+            text(1021,49,18,cream,"WASD    Ruch     /     SPACJA    Bieg");
+            text(1021,81,18,lemon,g.map==5?"E    Olejek i ochrona przed FBI":g.map==6?"E    Weź akta":"Omijaj czerwone kręgi patrolu");
+            V to=g.objective()-g.foot;
+            center(720,57,22,lemon,"CEL    "+to_string(int(ceil(simd_length(to))))+" m",295);
+            if(g.toast){panel(500,162,440,45,ink,.9);center(720,171,20,lemon,g.notice,412);}
+        }
     }
     else if(g.flyover()){
         panel(45,626,522,140,ink,.91);
@@ -155,7 +186,7 @@ void UI::draw(const Game& g,int width,int height){
         panel(37,34,294,89,ink,.94);panel(37,34,6,89,g.chase()?red:sea);
         if(g.sailing()){
             bold(58,45,22,sea,"AMFIBIA    /    ETAP 1");
-            text(58,81,21,cream,"Do wyspy    "+to_string(int(ceil(g.road.length-g.s)))+" m");
+            text(58,81,21,cream,string(g.map==7?"Do miasta    ":"Do wyspy    ")+to_string(int(ceil(g.road.length-g.s)))+" m");
         }else if(g.chase()){
             bold(60,46,22,cream,"GEORGE DROID");
             for(int i=0;i<3;i++)panel(61+i*84,90,75,12,g.hull>i?red:slate);
@@ -193,6 +224,7 @@ void UI::draw(const Game& g,int width,int height){
             text(58,y+10,18,lemon,g.chase()?"UCIECZKA Z BANKU":jobs[g.job]);
             string goal=g.chase()?"Do mostu    "+to_string(int(max(0.f,g.road.length-g.s)))+" m":to_string(g.progress)+" / "+to_string(targets[g.job]);
             if(g.job==4)goal=g.sailing()?"Bramki   "+to_string(g.buoys)+" / 5    /    3 dają nitro":"Etap 2    /    Zajmij 1. miejsce";
+            if(g.map==7)goal="Wracaj z aktami do Vice City";
             if(g.job==0){
                 int secs=min(59,int(g.time));
                 goal+=g.progress==3?"    Do mety":string("    21:36:")+(secs<10?"0":"")+to_string(secs);
@@ -263,9 +295,9 @@ void UI::draw(const Game& g,int width,int height){
         if(g.job==4)info=brief?"Janek: Kurs na wyspę? A kto zapłaci za prom?":g.won?"Paragon zniknął. Na szczęście mamy kopię.":"Spróbuj od startu na wyspie.";
         text(71,358,19,sea,info,482);
         panel(67,425,467,57,lemon,1,10);
-        bold(92,437,24,ink,brief?"ENTER     RUSZAJ":(g.story||g.job>=0)&&!g.won?"ENTER     SPRÓBUJ ZNOWU":g.story&&g.map<2?"ENTER     NASTĘPNY AKT":"ENTER     GARAŻ",420);
+        bold(92,437,24,ink,brief?"ENTER     RUSZAJ":g.job==4&&g.won?"ENTER    IDŹ NA IMPREZĘ":(g.story||g.job>=0)&&!g.won?"ENTER     SPRÓBUJ ZNOWU":g.story&&g.map<2?"ENTER     NASTĘPNY AKT":"ENTER     GARAŻ",420);
     }
-    if(g.job==4&&g.mode!=Garage){
+    if(g.job>=4&&g.mode!=Garage){
         text(42,781,14,cream,"© OpenStreetMap contributors  /  openstreetmap.org/copyright",480);
     }
     if(g.captions&&g.radio>0&&g.talk>=0&&g.mode!=Paused){

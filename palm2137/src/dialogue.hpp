@@ -61,4 +61,12 @@ inline constexpr Speech speech[] = {
     {"IGA", "Zamknął nam drogę! Patrz na czerwone pasy, zaraz przywali jeszcze raz!", 4.48f},
     {"JANEK", "Dobra, złapał nas. Powiedz mu, że to była wypłata z bankomatu. Tylko razem z bankomatem.", 5.96f},
     {"KACPER", "Zabrałeś torbę z kasą? Bo ja mam siedem kilo długopisów na łańcuszku.", 4.43f},
+    {"JEFFREY", "Mówiłem, że chcę dyskotekę. Kto zamówił świecących agentów FBI?", 4.37f},
+    {"DJ HAWKING", "Mam teorię. Jeśli oblejesz trzy parkiety olejkiem, nawet agenci zaczną tańczyć.", 4.83f},
+    {"IGA", "Podejdź do Jeffreya i zabierz go do różowej bramy. Uważaj na świecące garnitury!", 4.88f},
+    {"DJ HAWKING", "Pod sceną są lochy. Zbierz trzy teczki i wracaj na pomost. Ja tu jeszcze puszczę bas.", 5.02f},
+    {"IGA", "Masz akta. Wracaj amfibią do Vice City. Tam czeka na ciebie izraelski patrol.", 5.02f},
+    {"JANEK", "Schowaj się za skrzyniami, potem do taksówki! Tylko nie trzaskaj drzwiami, bo mi spada ocena.", 5.57f},
+    {"DJ HAWKING", "Zagiąłem czasoprzestrzeń, a i tak za parking wyszło osiemdziesiąt złotych.", 4.13f},
+    {"JANEK", "Janek z tej strony. Pływaki rozłożone. Teraz oficjalnie jestem taksówką wodną.", 5.39f},
 };

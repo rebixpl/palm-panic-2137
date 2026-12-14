@@ -3,7 +3,7 @@
 static void mechanics(Renderer& r){
     constexpr float dt=1.f/120;
     {
-        Game boat;boat.stats=false;boat.key(40);boat.key(13);
+        Game boat;boat.stats=false;boat.key(40);boat.key(13);boat.key(13);boat.key(13);
         assert(boat.cursor==5);r.capture(boat,"islandJobs");boat.key(36);
         assert(boat.job==4);r.capture(boat,"islandHome");boat.start(true);
         assert(boat.mode==Brief&&boat.sailing());r.capture(boat,"marina");
@@ -16,6 +16,7 @@ static void mechanics(Renderer& r){
             if(i==460)r.capture(boat,"water");
             if(i==1050){boat.cockpit=true;r.capture(boat,"seaCabin");boat.cockpit=false;}
             if(i==1800)r.capture(boat,"arrival");
+            if(boat.s>604&&boat.s<605)r.capture(boat,"dock");
         }
         assert(boat.map==3&&boat.buoys>=3&&boat.item==1&&boat.laps==1);
         assert(boat.flyover());r.capture(boat,"aerial");
@@ -26,6 +27,44 @@ static void mechanics(Renderer& r){
         assert(!boat.won&&boat.mode==Results);boat.key(36);
         assert(boat.map==3&&boat.s==0);boat.count=0;boat.s=boat.road.length+.1f;boat.tick(dt);
         assert(boat.won&&(boat.done&16));r.capture(boat,"islandWin");
+    }
+    {
+        Game g;g.stats=false;g.story=false;g.job=5;g.start(false);
+        r.capture(g,"host");g.tick(4.8);r.capture(g,"fox");g.tick(3.1);r.capture(g,"mc");g.tick(1.2);r.capture(g,"stage");
+        g.key(36);g.held[13]=true;
+        for(int i=0;i<90;i++)g.tick(dt);
+        assert(g.foot.z<5);g.held[13]=false;g.held[14]=true;
+        for(auto p:Game::spots){g.foot=p;g.tick(dt);}
+        assert(g.phase==1);r.capture(g,"dance");
+        g.foot=g.guest;g.tick(dt);assert(g.phase==2);
+        g.foot=g.guest={9,0,8};g.tick(dt);assert(g.won);
+        g.key(36);assert(g.map==6);r.capture(g,"vault");
+        // Traverse the vault with normal inputs, including the passage between crates.
+        auto go=[&](int axis,float target){
+            int key=axis==0?(target>g.foot.x?2:0):(target>g.foot.z?1:13);
+            g.held[key]=true;
+            for(int i=0;i<650&&g.map==6&&abs(g.foot[axis]-target)>.05f;i++)g.tick(dt);
+            g.held[key]=false;
+            assert(g.map!=6||abs(g.foot[axis]-target)<.06f);
+        };
+        go(0,-9);go(2,3);go(2,6);go(0,7);go(2,1);go(0,0);go(2,-5);
+        assert(g.progress==3);go(2,8);go(0,9);assert(g.map==7);g.held[13]=true;
+        for(int i=0;i<4000&&g.map==7;i++){g.tick(dt);if(i==1500)r.capture(g,"return");}
+        assert(g.map==8);g.held[13]=false;r.capture(g,"skyline");
+        for(int i=0;i<320;i++)g.tick(dt);
+        r.capture(g,"port");
+        g.foot=g.objective();for(int i=0;i<250;i++)g.tick(dt);
+        assert(g.hidden>=2);g.foot=g.objective();g.tick(dt);assert(g.won);
+        for(int id:{4,7})for(int d:{-1,1}){
+            Game edge;edge.job=4;edge.story=false;edge.start(false);
+            if(id==7)edge.enterScene(7);
+            edge.held[13]=edge.held[d==1?2:0]=true;
+            for(int i=0;i<9000&&edge.sailing();i++){
+                if(edge.s>600)assert(abs(edge.x)<=6.01&&edge.road.at(edge.s).p.y>1.8);
+                edge.sail(dt);
+            }
+            assert(!edge.sailing());
+        }
     }
     Game g;g.stats=false;
     g.key(5);r.capture(g,"maps");g.key(2);g.key(36);assert(g.route()==1&&!g.story);
@@ -166,5 +205,5 @@ static void tests(Renderer& r){
             if(track<2){race.key(36);assert(race.mode==Brief&&race.map==track+1);race.key(53);}
         }
     }
-    puts("PASS: garage, story, crossing, 16 races, collisions, pickups, horn, drift, rendering and audio");
+    puts("PASS: party, escort, vault, return, hiding, both docks, garage, story, 16 races, collisions, pickups, horn, drift, rendering and audio");
 }

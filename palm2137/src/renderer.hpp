@@ -10,7 +10,7 @@ using Texture=id<MTLTexture>;
 using Pipeline=id<MTLRenderPipelineState>;
 using Encoder=id<MTLRenderCommandEncoder>;
 constexpr auto HDR=MTLPixelFormatRGBA16Float, Display=MTLPixelFormatBGRA8Unorm, Depth=MTLPixelFormatDepth32Float;
-struct Frame {M vp,light,inv;V4 eye,sun,info;};
+struct Frame {M vp,light,inv;V4 eye,sun,info,wake;};
 struct Instance {M model;V4 paint;};
 struct GPUModel {id<MTLBuffer> data;unsigned solid=0,glass=0;};
 static M look(V eye,V at){
@@ -150,7 +150,11 @@ struct Renderer {
         float r=map<0?9.f:52.f;
         M ortho=simd_matrix(V4{1/r,0,0,0},V4{0,1/r,0,0},V4{0,0,-1.f/255,0},V4{0,0,0,1});
         Frame f={vp,mul(ortho,look(focus+sun*115,focus)),simd_inverse(vp),vec(view.eye,g.t),vec(sun,1),
-            V4{float(w),float(map),g.mode==Race?smooth(g.boost*3):0.f,float(h)}};
+            V4{float(w),float(map),g.mode==Race?smooth(g.boost*3):0.f,float(h)},V4{0,0,0,0}};
+        if(g.sailing()&&g.mode!=Garage){
+            auto a=g.road.at(g.s);V p=a.p+a.right*g.x;
+            f.wake={p.x,p.z,g.road.reverse?-1.f:1.f,min(1.f,g.v/28)*smooth(1-p.y)};
+        }
         auto cb=[queue commandBuffer];
         Encoder e=[cb renderCommandEncoderWithDescriptor:pass(nil,light)];
         [e setDepthStencilState:write];[e setRenderPipelineState:shadow];[e setDepthBias:.001 slopeScale:1.55 clamp:0];

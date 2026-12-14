@@ -18,6 +18,14 @@ W garażu wciśnij **K**, przejdź do **06** i potwierdź Enterem. Drugim Entere
 
 Misja jest fikcyjną satyrą. Obrys brzegu w skali metrycznej i położenie budynków pochodzą z [OpenStreetMap](https://www.openstreetmap.org/way/157804855). Dane © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright). Przetworzony wyciąg w `art/shore.json` jest dostępny na tej samej licencji. Wysokości terenu, fasady, tor i odległość od miasta są autorskie. Polecenie `make island` odtwarza `art/Island.blend` oraz siatkę wyspy.
 
+### Diddy Oil Party i Epstein Files
+
+Po wygranej na wyspie Enter prowadzi na imprezę. Z garażu możesz też wejść od razu przez **K → 07** lub **K → 08**. To fikcyjna parodia. Postacie i miejsca występują w wymyślonych sytuacjach. Dialogi nagrano głosami bibliotecznymi ElevenLabs.
+
+- **07** obejmuje dwa zadania. Na trzech oznaczonych parkietach przytrzymaj **E**, potem podejdź do Jeffreya i zaprowadź go do różowej bramy. Olejek zapewnia chwilową ochronę przed agentami. Poruszaj się przez **WASD** lub strzałki, przytrzymaj **spację**, żeby biec. Enter pomija wstęp.
+- **08** zaczyna się w podziemnym archiwum. Podnieś trzy teczki klawiszem **E**, wejdź w bramę i płyń do Vice City. W porcie schowaj się na dwie sekundy za dowolną skrzynią na zielonym polu. Omiń czerwone kręgi i dotrzyj do białej taksówki.
+- `make party` odtwarza w Blenderze scenę, postacie i rekwizyty. Pliki `art/cast*.json` zawierają kolory wierzchołków twarzy na podstawie dostarczonych zdjęć. W grze wykorzystano osiem kwestii, trzy efekty i instrumentalny utwór z ElevenLabs.
+
 ## Wydane paczki
 
 Pobierz [wydanie dla swojego systemu](https://github.com/rebixpl/palm-panic-2137/releases/latest) i rozpakuj cały ZIP. Na Windowsie otwórz **PalmPanic2137.exe**, a na Macu **Palm Panic 2137.app**. Zostaw pliki gry w tym samym folderze. Gra działa offline.

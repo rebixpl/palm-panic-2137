@@ -194,24 +194,26 @@ void Game::collide(){
 void Game::sail(float dt){
     bool gas=held[13]||held[126],brake=held[1]||held[125];
     float steer=float(held[2]||held[124])-float(held[0]||held[123]);
-    input=approach(input,steer,dt*4);
-    float wet=smooth((s-32)/40);
+    input=approach(input,steer,dt*(steer==0?8.f:steer*input<0?10.f:4.7f));
+    float u=road.reverse?road.length-s:s;
+    float wet=smooth((u-40)/30)*(1-smooth((u-576)/25));
     v=approach(v,brake||!gas?0.f:boost?52.f:36.f,dt*(brake?27:gas?13:7));
-    yaw=approach(yaw,input*.49f,dt*1.7f);
-    cameraYaw=yaw*.48f;
-    slip=approach(slip,v*sinf(yaw),dt*(44-19*wet));
+    yaw=approach(yaw,input*(.29f+.12f*abs(input)),dt*(steer?2.45f:4.f));
+    cameraYaw=approach(cameraYaw,yaw*.35f,dt*.91f);
+    slip=approach(slip,min(34.f,v)*sinf(yaw),dt*((!steer||steer*slip<0)?70:42-6*wet));
     x+=slip*dt;
-    float edge=7+wet*14;
-    if(abs(x)>edge){x=copysignf(edge,x);slip=0;v=max(0.f,v-24*dt);}
+    float edge=6+15*smooth((u-45)/40)*(1-smooth((u-545)/31));
+    if(abs(x)>edge){x=copysignf(edge,x);slip=0;v=max(min(v,12.f),v-12*dt);}
     float last=s;s+=v*cosf(yaw)*dt;
     drivetrain(dt,gas,brake);
-    air=wet*(.067f+.065f*sinf(t*5));
-    pitch=.035f*wet*sinf(t*4.2f)-.048f*sinf(wet*PiF);
-    if(last<70&&s>=70)note("JANEK: PROM BYŁ DROŻSZY.");
-    if(last<589&&s>=589)note("GPS: ZJEDŹ Z MORZA W PRAWO.");
+    air=wet*(.035f+.035f*sinf(t*4.4f)+.021f*sinf(s*.38f+t));
+    pitch=.018f*wet*sinf(t*4.2f)+atanf((road.at(s+1).p.y-road.at(s-1).p.y)*.5f);
+    if(map==4&&last<70&&s>=70)say(67,true);
+    if(last<550&&s>=550)note("POMOST NA WPROST");
     for(auto& gate:road.gates)if(last<gate.s&&s>=gate.s&&abs(x-gate.x)<5.5f){
         gate.taken=0;buoys++;boost=1.1f;sound(Loot);
-        note(buoys==3?"NITRO NA START WYŚCIGU!":"BOJA   +   PRZYSPIESZENIE");
+        note(map==4&&buoys==3?"NITRO NA START WYŚCIGU!":"BOJA   +   PRZYSPIESZENIE");
     }
+    if(s>=road.length&&map==7){enterScene(8);return;}
     if(s>=road.length){start(false,true);count=5.6f;toast=7;}
 }
