@@ -9,17 +9,27 @@ static float heading(const Station& a,const Station& b){
 static bool vertical(const Track& road,float oldS,float s,float lane,float speed,float dt,
                      float& ramp,float& rampLane,float& air,float& vz,float& pitch){
     float before=road.at(oldS).p.y,after=road.at(s).p.y;
+    // A tyre can reach the deck even when the car centre is outside it.
+    constexpr float tyreOffset=.86f;
     if(ramp<0&&air<=0)for(auto& gate:road.gates)if(gate.kind==Ramp){
         float entry=gate.s-rampLength*.5f+floorf(s/road.length)*road.length;
-        if(oldS<=entry&&s>entry&&abs(gate.x-lane)<rampWidth-.18f){ramp=entry;rampLane=gate.x;break;}
+        if(s<entry||oldS>=entry+rampLength||abs(gate.x-lane)>=rampWidth+tyreOffset)continue;
+        ramp=entry;rampLane=gate.x;break;
     }
     float target=0;
     if(ramp>=0){
         float u=clamp((s-ramp)/rampLength,0.f,1.f);
         float forward=max(0.f,(s-oldS)/dt);
-        air=rampY(u);target=atanf(rampSlope(u));
-        vz=rampSlope(u)*forward+(after-before)/dt;
-        if(u>=1||abs(lane-rampLane)>rampWidth||s<ramp)ramp=-1;
+        // Blend onto a raised edge across the outer wheel. Never pull the
+        // chassis down through the side if that wheel rolls off again.
+        float overlap=rampWidth+tyreOffset-abs(lane-rampLane);
+        float support=smooth(overlap/tyreOffset);
+        float deck=rampY(u);
+        air=max(air,deck*support);
+        float slope=rampSlope(u)*(deck>0?air/deck:support);
+        target=atanf(slope);
+        vz=slope*forward+(after-before)/dt;
+        if(u>=1||overlap<=0||s<ramp)ramp=-1;
     }else if(air>0){
         air+=(before-after)+(vz-10*dt)*dt;vz-=20*dt;
         target=clamp(atan2f(vz-(after-before)/dt,max(speed,18.f)),-.136f,.16f)*smooth(air/1.26f);

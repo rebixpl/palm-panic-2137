@@ -162,16 +162,33 @@ void UI::draw(const Game& g,int width,int height){
         }else{
             panel(40,38,478,116,ink,.94);panel(40,38,6,116,sea);
             string title=g.map==8?"VICE CITY   /   PORT":g.map==6?"EPSTEIN FILES   /   LOCHY":g.phase?"02   /   ESKORTA":"01   /   DIDDY OIL PARTY";
-            string goal=g.map==8?(g.hidden>=2?"Dotrzyj do białej taksówki":"Ukryj się za skrzynią na 2 sekundy"):
+            string goal=g.map==8?(g.hidden>=Game::hideTime?"Dotrzyj do białej taksówki":g.covered()?"Zostań na polu, aż pasek się zapełni":"Stań na zielonym polu na 2 sekundy"):
                 g.phase==2?"Wejdź do różowej bramy":g.phase==1?"Podejdź do Jeffreya":
                 string(g.map==6?"E    Zabierz teczki    ":"E    Polej parkiety    ")+to_string(g.progress)+" / 3";
             bold(64,53,24,sea,title,423);text(64,97,23,cream,goal,430);
-            if(g.map==8)panel(60,139,424*g.hidden*.5f,5,lemon);
+            if(g.map==8){
+                panel(64,134,424,8,0x354865);
+                panel(64,134,424*g.hidden/Game::hideTime,8,sea);
+            }
             panel(1001,38,399,85,ink,.91);
             text(1021,49,18,cream,"WASD    Ruch     /     SPACJA    Bieg");
-            text(1021,81,18,lemon,g.map==5?"E    Olejek i ochrona przed FBI":g.map==6?"E    Weź akta":"Omijaj czerwone kręgi patrolu");
+            text(1021,81,18,lemon,g.map==5?(g.refill>0?"E    Olejek się uzupełnia":"E    Olejek / poślizg FBI"):g.map==6?"E    Weź akta":"Omijaj czerwone kręgi patrolu");
+            if(g.map==5){
+                panel(1021,109,352,5,0x354865);
+                panel(1021,109,352*(1-g.refill/Game::oilDelay),5,sea);
+                int pursuit=0;
+                for(auto& a:g.agents)pursuit+=a.chasing;
+                if(pursuit){
+                    panel(591,93,258,37,ink,.94);
+                    center(720,100,18,0xff5577,"POŚCIG FBI    /    "+to_string(pursuit),230);
+                }
+            }
             V to=g.objective()-g.foot;
-            center(720,57,22,lemon,"CEL    "+to_string(int(ceil(simd_length(to))))+" m",295);
+            if(g.map==8&&g.covered()&&g.hidden<Game::hideTime){
+                char countdown[48];
+                snprintf(countdown,sizeof countdown,"UKRYCIE    %.1f s",Game::hideTime-g.hidden);
+                center(720,57,22,sea,countdown,295);
+            }else center(720,57,22,lemon,"CEL    "+to_string(int(ceil(simd_length(to))))+" m",295);
             if(g.toast){panel(500,162,440,45,ink,.9);center(720,171,20,lemon,g.notice,412);}
         }
     }
@@ -318,7 +335,8 @@ void UI::draw(const Game& g,int width,int height){
     }
     if(g.stats){
         char b[100];snprintf(b,sizeof b,"%.0f FPS     %.1f ms     %s",g.fps,g.ms,g.sync?"SYNCH.":"BEZ LIMITU");
-        panel(1112,33,285,34,ink,.95);text(1124,40,17,sea,b,260);
+        float y=g.walking()&&g.mode==Race&&!g.intro()?130.f:33.f;
+        panel(1112,y,285,34,ink,.95);text(1124,y+7,17,sea,b,260);
     }
     if(g.mute)text(1130,10,14,cream,"WYCISZONO");
 }

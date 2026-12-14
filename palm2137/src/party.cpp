@@ -5,18 +5,69 @@ void Game::enterScene(int id){
     phase=progress=collected=0;foot={0,0,8};guest={-2,0,-6};
     walkAngle=PiF;s=x=v=air=pitch=input=yaw=cameraYaw=boost=toast=hit=0;
     radio=0;talk=-1;sound(99);
+    refill=0;safeSpot=foot;agents={};
+    for(int i=0;i<3;i++)agents[i].pos=V{float(i==0?-5:i==1?4:-7),0,4.f-i*4};
     if(id==7){road.make(7);buoys=0;gear=1;rpm=850;load=shift=pop=0;}
     say(id==5?60:id==6?63:id==7?64:65,true);
 }
 V Game::guard(int i)const{
-    return V{8.3f*sinf(sceneTime*(.81f+i*.12f)+i*2.7f),0,4.f-i*4};
+    if(map==5)return agents[i].pos;
+    // The port patrols use the aisles, clear of the actual crate volumes.
+    constexpr float aisle[]={6.4f,.42f,-4.f};
+    return V{9.5f*sinf(sceneTime*(.69f+i*.095f)+i*2.7f),0,aisle[i]};
 }
 bool Game::covered()const{
-    if(map==8)for(auto box:crates)if(abs(foot.x-box.x)<1.9f&&foot.z>box.z&&foot.z<box.z+2.6f)return true;
+    if(map!=8)return false;
+    for(auto box:crates){
+        float dz=abs(foot.z-box.z);
+        if(abs(foot.x-box.x)<=coverHalfWidth&&dz>=coverNear&&dz<=coverFar)return true;
+    }
     return false;
 }
+void Game::updateAgents(float dt){
+    for(int i=0;i<3;i++){
+        auto& a=agents[i];
+        a.stun=max(0.f,a.stun-dt);
+        if(spray>0&&simd_distance(foot,a.pos)<oilRadius&&!a.stun){
+            a.stun=1.85f;a.alert=0;a.chasing=false;
+            note("POŚLIZG! TERAZ BIEGNIJ");
+        }
+        if(a.stun)continue;
+        V target=phase==2&&i==2?guest:foot;
+        float range=simd_distance(target,a.pos);
+        bool sees=!hit&&range<(a.chasing?9.5f:phase?6.6f:4.7f);
+        a.alert=clamp(a.alert+dt*(sees?1.8f:-2.8f),0.f,1.f);
+        if(a.alert>=1)a.chasing=true;
+        if(!a.alert)a.chasing=false;
+        V patrol={8.3f*sinf(sceneTime*(.55f+i*.06f)+i*2.7f),0,4.f-i*4};
+        V delta=(sees||a.chasing?target:patrol)-a.pos;
+        float distance=simd_length(delta);
+        if(distance>.001f){
+            a.heading=atan2f(delta.x,delta.z);
+            float speed=a.chasing?(phase?5.55f:4.65f):sees?0.f:2.65f;
+            a.pos+=delta*min(1.f,speed*dt/distance);
+        }
+        if(hit||!a.chasing)continue;
+        bool caughtGuest=phase==2&&simd_distance(a.pos,guest)<.94f;
+        if(!caughtGuest&&simd_distance(a.pos,foot)>=.94f)continue;
+        hit=1.7f;foot={0,0,8};refill=spray=0;sound(Click);
+        if(phase){phase=1;guest={-2,0,-6};}
+        for(auto& other:agents){other.alert=0;other.chasing=false;}
+        note(caughtGuest?"FBI PRZEJĘŁO JEFFREYA!":"FBI CIĘ ZŁAPAŁO! SPRÓBUJ ZNOWU");
+        return;
+    }
+}
 V Game::objective()const{
-    if(map==8)return hidden>=2?V{8,0,-7}:crates[0]+V{0,0,1.8};
+    if(map==8){
+        if(hidden>=hideTime)return V{8,0,-7};
+        V best={};float distance=100;
+        for(auto box:crates)for(float side:{-1.f,1.f}){
+            V center=box+V{0,0,side*(coverNear+coverFar)*.5f};
+            float d=simd_distance(foot,center);
+            if(d<distance){best=center;distance=d;}
+        }
+        return best;
+    }
     if(phase==0){
         V best={};float distance=100;
         for(int i=0;i<3;i++)if(!(collected&(1<<i))){
@@ -45,12 +96,28 @@ void Game::walk(float dt){
                 blocked|=abs(next.x-box.x)<1.68f&&abs(next.z-box.z)<.99f;
             if(!blocked)foot=next;
         }
-        foot.x=clamp(foot.x,-11.f,11.f);foot.z=clamp(foot.z,-7.f,9.f);
+        foot.x=clamp(foot.x,-11.f,11.f);foot.z=clamp(foot.z,map==8?-9.f:-7.f,9.f);
     }
-    if(map==5&&held[14]&&!spray){spray=.7f;sound(Squirt);}
+    if(map==5){
+        refill=max(0.f,refill-dt);
+        if(held[14]&&!refill){spray=.7f;refill=oilDelay;sound(Squirt);}
+        updateAgents(dt);
+    }
     if(map==8){
-        if(hidden<2)hidden=covered()?min(2.f,hidden+dt):0;
-        if(hidden>=2&&simd_distance(foot,objective())<1.9f){
+        bool safe=covered();
+        if(hidden<hideTime){
+            hidden=safe?hidden+dt:0;
+            if(hidden+.00001f>=hideTime){
+                hidden=hideTime;safeSpot=foot;sound(Loot);note("ZGUBIONO PATROL! DO TAKSÓWKI");
+            }
+        }
+        if(!hit&&!safe)for(int i=0;i<3;i++){
+            if(simd_distance(foot,guard(i))>=.94f)continue;
+            hit=1.5f;foot=safeSpot;sound(Click);
+            note(hidden>=hideTime?"PATROL! WRACASZ ZA SKRZYNIĘ":"PATROL! WRACASZ NA START");
+            return;
+        }
+        if(hidden>=hideTime&&simd_distance(foot,objective())<1.9f){
             finish(true);say(66,true);return;
         }
     }else if(!phase){
@@ -70,14 +137,6 @@ void Game::walk(float dt){
             else if(simd_distance(foot,guest)<2.7f)finish(true);
             return;
         }
-    }
-    if((map==8||(map==5&&phase))&&!hit&&!covered())for(int i=0;i<3;i++){
-        if(simd_distance(foot,guard(i))>.94f)continue;
-        if(spray>0&&map==5)continue;
-        hit=1.5f;foot={0,0,8};sound(Click);note("PATROL! WRACASZ NA START");
-        if(map==5){phase=1;guest={-2,0,-6};}
-        else hidden=0;
-        break;
     }
 }
 
@@ -121,7 +180,7 @@ void Scene::party(const Game& g){
         }
         if(g.spray>0)for(int j=0;j<39;j++){
             float f=wrap(1-g.spray/.7f+j*.023f,1);
-            light(g.foot+V{cosf(j*2.4f)*f*1.64f,1.83f+f*2.8f-f*f*4.54f,sinf(j*2.4f)*f*1.64f},
+            light(g.foot+V{cosf(j*2.4f)*f*Game::oilRadius,1.83f+f*2.8f-f*f*4.54f,sinf(j*2.4f)*f*Game::oilRadius},
                 V{.07,.145,.07},j%3?0xffbe38:0xff68ba);
         }
     }
@@ -135,12 +194,25 @@ void Scene::party(const Game& g){
     if(g.map==8){
         car(1,0xffffff,mul(trans(origin+V{8,0,-7}),turn(1.43f)),0,0,0);
         put(Hotel,V{-27,-1,-19},1,.9);
-        for(auto p:Game::crates)light(p+V{0,.016,1.72},V{3.58,.025,1.39},0x086768);
+        for(auto p:Game::crates)for(float side:{-1.f,1.f}){
+            V middle=p+V{0,.016f,side*(Game::coverNear+Game::coverFar)*.5f};
+            bool active=g.covered()&&simd_distance(g.foot,middle)<2.1f;
+            light(middle,V{2*Game::coverHalfWidth,.025f,Game::coverFar-Game::coverNear},active?0x17daa1:0x086768);
+        }
     }
     if(g.map!=6)for(int i=0;i<3;i++){
         V p=g.guard(i);
-        actor(club?Agent:Patrol,p,cosf(t*(.81f+i*.12f)+i*2.7f)>0?1.31f:-1.31f,t*8);
-        for(int k=0;k<14;k++)light(p+V{.94f*cosf(k*tau/14),.036f,.94f*sinf(k*tau/14)},V{.13,.02,.13},0xff3469);
+        const auto& a=g.agents[i];
+        float facing=club?a.heading:cosf(t*(.69f+i*.095f)+i*2.7f)>0?1.57f:-1.57f;
+        actor(club?Agent:Patrol,p,facing,a.stun?0:t*(a.chasing?14:8),a.stun?.38f*sinf(t*13):0);
+        int color=!club||a.chasing?0xff3469:a.stun?0x33ffee:0xffae35;
+        if(club&&a.stun){
+            for(int j=0;j<3;j++)light(p+V{.31f*cosf(t*6+2.1f*j),2.1f,.31f*sinf(t*6+2.1f*j)},V{.11,.11,.11},color);
+        }else if(club&&a.alert>0){
+            light(p+V{0,2.1,0},V{.14,.14,.14},color);
+            light(p+V{0,2.24f+.19f*a.alert,0},V{.14f,.38f*a.alert,.14f},color);
+        }
+        for(int k=0;k<14;k++)light(p+V{.94f*cosf(k*tau/14),.036f,.94f*sinf(k*tau/14)},V{.13,.02,.13},color);
     }
     actor(Dancer,g.foot,g.walkAngle,g.stride,g.spray?.1f*sinf(t*12):0);
     if(club)put(Oil,g.foot+V{.32f*cosf(g.walkAngle),.99f,-.32f*sinf(g.walkAngle)},g.walkAngle,.44);
@@ -158,7 +230,11 @@ void Scene::party(const Game& g){
         light(V{9,3.12,8},V{3,.2,.2},0xff3592);
     }
     V goal=g.objective();
-    for(int k=0;k<22;k++)light(goal+V{1.36f*cosf(k*tau/22),.055f,1.36f*sinf(k*tau/22)},V{.23,.057,.23},0xffdc43);
+    bool hiding=g.map==8&&g.hidden<Game::hideTime;
+    for(int k=0;k<22;k++){
+        float a=k*tau/22;
+        light(goal+V{1.36f*cosf(a),.055f,(hiding?.72f:1.36f)*sinf(a)},V{.23,.057,.23},0xffdc43);
+    }
     eye=origin+V{g.foot.x*.54f,12.7f,g.foot.z*.64f+12.9f};
     aim=origin+V{g.foot.x*.54f,0,g.foot.z*.64f-.84f};lens=64;
     if(g.map==8&&t<2.6f){

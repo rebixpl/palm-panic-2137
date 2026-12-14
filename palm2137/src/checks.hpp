@@ -1,6 +1,58 @@
 #pragma once
 #include <cassert>
+static void sideEntries(Renderer& r){
+    constexpr float dt=1.f/120;
+    for(float side:{-1.f,1.f})for(bool miss:{false,true}){
+        Game g;g.job=1;g.start(false);g.count=0;
+        // Straight stretch with a centred ramp, starting past the front edge.
+        g.road.gates={{70,0,Ramp}};
+        g.s=65+g.road.length*(side>0);g.x=side*3.95f;g.v=36;
+        g.yaw=miss?0.f:-side*.32f;
+        bool onDeck=false,launched=false;
+        for(int i=0;i<195;i++){
+            g.drive(dt);
+            onDeck|=g.ramp>=0;
+            launched|=g.flying&&g.air>rampHeight;
+            if(!miss&&side>0&&i==24)r.capture(g,"sideRamp");
+        }
+        assert(onDeck==!miss&&launched==!miss);
+        assert(g.air==0&&g.landings==int(!miss)&&g.progress==g.landings);
+    }
+}
+static void patrolChecks(Renderer& r){
+    constexpr float dt=1.f/120;
+    Game g;g.job=5;g.start(false);g.key(36);
+    g.foot={0,0,4};g.agents[0].pos={-3,0,4};
+    for(int i=0;i<85;i++)g.tick(dt);
+    assert(g.agents[0].chasing&&g.agents[0].pos.x>-3);
+    r.capture(g,"fbiChase");
+    g.held[14]=true;g.tick(dt);
+    assert(g.agents[0].stun>0&&!g.agents[0].chasing);
+    r.capture(g,"oilSlip");
+    for(int i=0;i<120;i++)g.tick(dt);
+    assert(!g.spray&&g.refill>0&&!g.hit);
+    g.held[14]=false;
+    for(int i=0;i<480&&!g.hit;i++)g.tick(dt);
+    assert(g.hit>0&&g.foot.z==8);
+    g.enterScene(5);g.key(36);g.phase=2;g.progress=3;
+    g.agents[2].pos=g.guest;g.agents[2].chasing=true;g.agents[2].alert=1;
+    g.tick(dt);assert(g.hit>0&&g.phase==1&&g.progress==3);
+    g.job=6;
+    for(auto box:Game::crates)for(float side:{-1.f,1.f}){
+        g.enterScene(8);g.key(36);
+        g.foot=box+V{0,0,side*1.04f};
+        for(int i=0;i<119;i++)g.tick(dt);
+        assert(g.covered()&&g.hidden>0&&g.hidden<1);
+        g.foot={0,0,8};g.tick(dt);assert(!g.hidden);
+        g.foot=box+V{0,0,side*1.04f};
+        for(int i=0;i<240;i++)g.tick(dt);
+        assert(g.hidden==Game::hideTime&&g.objective().x==8);
+        g.foot=g.guard(0);g.tick(dt);
+        assert(g.hit&&g.hidden==Game::hideTime&&g.covered());
+    }
+}
 static void mechanics(Renderer& r){
+    sideEntries(r);patrolChecks(r);
     constexpr float dt=1.f/120;
     {
         Game boat;boat.stats=false;boat.key(40);boat.key(13);boat.key(13);boat.key(13);
@@ -31,13 +83,20 @@ static void mechanics(Renderer& r){
     {
         Game g;g.stats=false;g.story=false;g.job=5;g.start(false);
         r.capture(g,"host");g.tick(4.8);r.capture(g,"fox");g.tick(3.1);r.capture(g,"mc");g.tick(1.2);r.capture(g,"stage");
-        g.key(36);g.held[13]=true;
-        for(int i=0;i<90;i++)g.tick(dt);
-        assert(g.foot.z<5);g.held[13]=false;g.held[14]=true;
-        for(auto p:Game::spots){g.foot=p;g.tick(dt);}
-        assert(g.phase==1);r.capture(g,"dance");
-        g.foot=g.guest;g.tick(dt);assert(g.phase==2);
-        g.foot=g.guest={9,0,8};g.tick(dt);assert(g.won);
+        g.key(36);g.held[49]=g.held[14]=true;
+        auto steerFoot=[&](V d){
+            g.held[0]=d.x<-.06f;g.held[2]=d.x>.06f;
+            g.held[1]=d.z>.06f;g.held[13]=d.z<-.06f;
+        };
+        bool escort=false;
+        for(int i=0;i<1500&&g.mode==Race;i++){
+            steerFoot(g.objective()-g.foot);
+            int before=g.phase;g.tick(dt);
+            if(!before&&g.phase==1)r.capture(g,"dance");
+            escort|=g.phase==2;
+        }
+        assert(escort&&g.progress==3&&g.won);
+        steerFoot(V{});g.held[49]=false;
         g.key(36);assert(g.map==6);r.capture(g,"vault");
         // Traverse the vault with normal inputs, including the passage between crates.
         auto go=[&](int axis,float target){
@@ -53,8 +112,17 @@ static void mechanics(Renderer& r){
         assert(g.map==8);g.held[13]=false;r.capture(g,"skyline");
         for(int i=0;i<320;i++)g.tick(dt);
         r.capture(g,"port");
-        g.foot=g.objective();for(int i=0;i<250;i++)g.tick(dt);
-        assert(g.hidden>=2);g.foot=g.objective();g.tick(dt);assert(g.won);
+        g.held[49]=true;
+        for(int i=0;i<1500&&g.mode==Race;i++){
+            V d=g.objective()-g.foot;
+            if(g.hidden<Game::hideTime){
+                if(g.covered())d={};
+                else if(g.foot.x> -5.95f)d={-1,0,0};
+            }else if(g.foot.x<7.7f)d.z=0;
+            steerFoot(d);g.tick(dt);
+            if(i==250)r.capture(g,"inCover");
+        }
+        assert(g.hidden==Game::hideTime&&g.won);
         for(int id:{4,7})for(int d:{-1,1}){
             Game edge;edge.job=4;edge.story=false;edge.start(false);
             if(id==7)edge.enterScene(7);

@@ -117,7 +117,17 @@ struct Game : Settings {
     bool walking()const{return map==5||map==6||map==8;}
     bool intro()const{return map==5&&sceneTime<10;}
     float sceneTime=0,walkAngle=0,stride=0,spray=0,hidden=0;
-    V foot={},guest={};
+    V foot={},guest={},safeSpot={};
+    struct AgentState {
+        V pos={};
+        float heading=0,alert=0,stun=0;
+        bool chasing=false;
+    };
+    array<AgentState,3> agents{};
+    float refill=0;
+    void updateAgents(float dt);
+    static constexpr float coverHalfWidth=1.85f,coverNear=.93f,coverFar=2.78f;
+    static constexpr float hideTime=2.f,oilDelay=2.4f,oilRadius=2.85f;
     int collected=0;
     void enterScene(int id);
     void walk(float dt);

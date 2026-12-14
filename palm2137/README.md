@@ -22,8 +22,8 @@ Misja jest fikcyjną satyrą. Obrys brzegu w skali metrycznej i położenie budy
 
 Po wygranej na wyspie Enter prowadzi na imprezę. Z garażu możesz też wejść od razu przez **K → 07** lub **K → 08**. To fikcyjna parodia. Postacie i miejsca występują w wymyślonych sytuacjach. Dialogi nagrano głosami bibliotecznymi ElevenLabs.
 
-- **07** obejmuje dwa zadania. Na trzech oznaczonych parkietach przytrzymaj **E**, potem podejdź do Jeffreya i zaprowadź go do różowej bramy. Olejek zapewnia chwilową ochronę przed agentami. Poruszaj się przez **WASD** lub strzałki, przytrzymaj **spację**, żeby biec. Enter pomija wstęp.
-- **08** zaczyna się w podziemnym archiwum. Podnieś trzy teczki klawiszem **E**, wejdź w bramę i płyń do Vice City. W porcie schowaj się na dwie sekundy za dowolną skrzynią na zielonym polu. Omiń czerwone kręgi i dotrzyj do białej taksówki.
+- **07** obejmuje dwa zadania. Na trzech oznaczonych parkietach przytrzymaj **E**, potem podejdź do Jeffreya i zaprowadź go do różowej bramy. Żółty wykrzyknik oznacza, że agent cię zauważył. Czerwony sygnalizuje pościg. Podczas eskorty FBI może też złapać Jeffreya. Użyj **E** blisko agenta, żeby się poślizgnął. Pasek pod podpowiedzią pokazuje, kiedy znów możesz użyć olejku. Poruszaj się przez **WASD** lub strzałki, przytrzymaj **spację**, żeby biec. Enter pomija wstęp.
+- **08** zaczyna się w podziemnym archiwum. Podnieś trzy teczki klawiszem **E**, wejdź w bramę i płyń do Vice City. W porcie schowaj się na dwie sekundy za dowolną skrzynią na zielonym polu. Możesz stanąć po dowolnej z dwóch oznaczonych stron skrzyni. Zaczekaj, aż pasek się zapełni, a potem omiń czerwone kręgi i dotrzyj do białej taksówki. Jeśli patrol złapie cię po zaliczeniu ukrycia, wrócisz do swojej kryjówki.
 - `make party` odtwarza w Blenderze scenę, postacie i rekwizyty. Skrypt `art/heads.py` buduje trzy głowy z profili anatomicznych i mapuje dostarczone zdjęcia przez UV. `make inspect-heads` zapisuje w `build/sculpts.png` widoki bez tekstur oraz z teksturami. W grze wykorzystano osiem kwestii, trzy efekty i instrumentalny utwór z ElevenLabs.
 
 ## Wydane paczki
