@@ -1,0 +1,274 @@
+#include "geometry.hpp"
+constexpr int pink=0xff347e,ice=0x5fffea,gold=0xffc040,navy=0x22263b;
+void Mesh::box(V center,V size,int color,int mat,M m){
+    V p[8];for(int i=0;i<8;i++)p[i]=point(m,center+size*V{i&1?.5f:-.5f,i&2?.5f:-.5f,i&4?.5f:-.5f});
+    for(auto f:{0x0132,0x4675,0x0264,0x1573,0x0451,0x2376})
+        quad(p[f>>12],p[(f>>8)&15],p[(f>>4)&15],p[f&15],color,mat);
+}
+void Mesh::pole(V a,V b,float r,int c,int k,int sides){
+    V ax=norm(b-a),u=norm(cross3(ax,abs(ax.y)>.9f?V{1,0,0}:up))*r,v=cross3(ax,u);
+    V old=u;
+    for(int i=1;i<=sides;i++){
+        float f=tau*i/sides;V d=cosf(f)*u+sinf(f)*v;
+        quad(a+old,a+d,b+d,b+old,c,k);old=d;
+    }
+}
+void Mesh::palm(V p,float h,float t){
+    V top=p+V{cosf(t)*.12f,1,sinf(t)*.12f}*h;
+    pole(p,top,h*.022f,0x663747);
+    for(int i=0;i<10;i++){
+        float a=t+2.4f*i; V d=V{cosf(a),0,sinf(a)}*(h*(.34f+.043f*(i%3)));
+        V side=cross3(d,up)*.162f;
+        V old=top;
+        for(int j=1;j<=6;j++){
+            float f=j/6.f;V next=top+d*f+up*h*(f*(.57f+.1f*(i%2))-.77f*f*f);
+            V wid=side*sinf(PiF*(f-.085f));
+            for(float q:{1.f,-1.f}){
+                V out=wid*q+d*.072f-up*h*.061f;
+                quad(old,next,next+out-d*.01f,old+out,((i+j)%3)?0x108468:0x56b865);
+            }old=next;
+        }
+    }
+}
+void Mesh::tower(V pos,float h,float w,int c,int seed){
+    box(pos+up*h*.5f,V{w,h,w*.82f},c,7);
+    box(pos+up*(h+1),V{w*.73f,2,w*.68f},navy);
+    int neon=seed%3?ice:pink;
+    box(pos+up*(h-.78f),V{w+.16f,.31f,w*.82f+.15f},neon,2);
+    if(seed%4==0){
+        pole(pos+up*h,pos+up*(h+8),.13f,0x263552);
+        box(pos+up*(h+8),V{.44,.52,.44},pink,2);
+    }
+    if(seed%2)for(float side:{-1.f,1.f})
+        box(pos+V{side*(w*.5f-.5f),h*.5f,w*.414f},V{.18f,h,.17f},neon,2);
+}
+void Mesh::scenery(const Game& g,int map){
+    data.clear(); bool garage=map<0;
+    mt19937 gen(2137+map);
+    auto rand=[&](){return float(gen()%10000)/10000;};
+    quad(V{-1300,0,-1300},V{-1300,0,1300},V{1300,0,1300},V{1300,0,-1300},0x165876,6);
+    for(int j=0;j<(garage?54:126);j++){
+        float a=rand()*tau,d=garage?80+rand()*125:322+rand()*104;
+        V p=V{cosf(a),0,sinf(a)}*d;
+        if(garage&&p.z<0&&abs(p.x/d-.35f)<.19f)continue;
+        box(p,V{32,1.9f,31},0x48475c);
+        box(p+up*.84f,V{32.1f,.14f,31.1f},j%2?0x7adce9:0xffbf79,2);
+        tower(p,garage?8+rand()*31:18+rand()*95,7+rand()*18,(j%2?0x224365:0x664268),j);
+    }
+    if(garage){
+        box(V{0,.74,2},V{35,.52,16},0x242743,8);
+        for(int i=-20;i<=20;i++){
+            box(V{i*1.35f,1.008f,2},V{.011f,.006f,16},0x576680);
+            box(V{0,1.008f,float(i)},V{34,.006f,.01f},0x576680);
+        }
+        for(int i=0;i<100;i++){
+            float a=tau*i/100,b=tau*(i+1)/100;
+            for(float r:{3.28f,3.39f}){
+                V p=V{cosf(a),0,sinf(a)},q=V{cosf(b),0,sinf(b)},o={0,1.016,0};
+                float w=r>3.3?.019f:.048f;
+                quad(o+p*r,o+q*r,o+q*(r+w),o+p*(r+w),r>3.3?pink:ice,2);
+            }
+        }
+        for(int s:{-1,1}){
+            palm(V{float(6*s),0,-5},6.6f,s);
+            palm(V{float(8*s),0,-8},8.7f,s+.4f);
+        }
+        for(int i=-14;i<=14;i++){
+            box(V{float(i),1.38,-5.95},V{.052,.83,.052},navy);
+            box(V{float(i),1.73,-5.95},V{1,.027,.039},i>1?pink:ice,2);
+        }
+        return;
+    }
+    auto& track=g.road;float w=track.width;
+    for(int i=0;i<Track::N;i++){
+        auto &a=track.nodes[i],&b=track.nodes[(i+1)%Track::N];
+        auto band=[&](float l,float r,float y,int c,int k=0){
+            quad(a.p+a.right*l+up*y,a.p+a.right*r+up*y,b.p+b.right*r+up*y,b.p+b.right*l+up*y,c,k);
+        };
+        band(-w,w,0,0x404052,5);
+        for(float s:{-1.f,1.f}){
+            band((w-.67f)*s,w*s,.026f,i%4<2?0xf23a59:0xfff3d9);
+            band((w-.98f)*s,(w-.86f)*s,.032f,0xffedc4);
+            if(i%5<2)band((w*.31f-.064f)*s,(w*.31f+.064f)*s,.034f,0xc0c1bb);
+            V p=a.p+a.right*(s*w),q=b.p+b.right*(s*w);
+            quad(p-up*1.04f,q-up*1.04f,q+up*.7f,p+up*.7f,0x343753);
+            quad(p+up*.69f,q+up*.69f,q+up*.77f,p+up*.77f,map==2?pink:ice,2);
+            band(w*s,(w+.42f)*s,.77f,0x596687);
+            if(i%16==0){
+                V f=p+a.right*(s*.15f);
+                pole(f,f+up*6,.085f,navy);
+                pole(f+up*6,f+up*6-a.right*(s*1.96f),.084f,navy);
+                pole(f+up*5.91f-a.right*(s*.29f),f+up*5.91f-a.right*(s*1.96f),.071f,map==1?gold:0xffe6c6,2);
+            }
+            if(i%6==0&&a.bend*s<-.009f){
+                M m=a.pose(w*s,1.39f);
+                box(V{},V{1.46,1.01,.102},navy,0,m);
+                for(float h:{-1.f,1.f})pole(point(m,V{-.32f*s,0,.079}),point(m,V{.29f*s,h*.38f,.079}),.074f,gold,2);
+            }
+        }
+        if(i%9==0)box(a.p-up*10,V{3,19.92f,3},0x5a566a);
+        if(i<2)for(int j=0;j<20;j++)band(w*(j/10.f-1),w*((j+1)/10.f-1),.061f,(j+i)%2?0x121726:0xfff8ea);
+        if(i%32==0&&map!=1){
+            float side=(i%64)?1.f:-1.f;
+            V p=a.p+a.right*(side*13);
+            box(p-up*13,V{5,25.9f,5},0xb57c69);palm(p,7+rand()*5,rand()*tau);
+        }
+        if(map==0&&i%40==0){
+            V p=a.p+a.right*28.f;p.y=.9;
+            box(p,V{5.3f,1.6f,12},0xe2e1cd);box(p+up*1.31f,V{4,1.78,6},0x326280);
+            pole(p,p+up*13,.086f,0xe0ded3);
+            tri(p+up*3,p+up*12,p+V{4,3,0},i%80?0xff785d:0xfef1cc);
+        }
+        if(map==0&&i>=120&&i<300&&i%18==0){
+            M m=a.pose(-25,-1);
+            box(V{0,-7,0},V{25,14,39},0x746779,0,m);
+            for(int j=0;j<6;j++)box(V{float((j%3)*4-4),float(1.6+(j/3)*3.2),0},V{3.88f,3.16f,13},j%2?0xb34345:0x247677,0,m);
+            pole(point(m,V{}),point(m,V{0,21,0}),.61,gold);
+            pole(point(m,V{0,21,0}),point(m,V{17,21,0}),.53f,gold);
+            pole(point(m,V{17,21,0}),point(m,V{17,13,0}),.066f,navy);
+        }
+        if(map==2&&i%13==0){
+            for(float d:{-1.f,1.f}){
+                V p=a.p+a.right*(d*(33+rand()*19));p.y=0;
+                tower(p,23+rand()*61,12+rand()*9,0x312c5d,i);
+            }
+        }
+        if(i==0||(map==2&&i>255&&i<330&&!(i%5))){
+            M m=a.pose();
+            for(float q:{-w,w})box(V{q,3.91,0},V{.43,8,.52},0x222341,0,m);
+            box(V{0,7.83,0},V{2*w+.42f,i?.37f:1.55f,.52f},navy,0,m);
+            box(V{0,i?7.62f:7.01f,0},V{2*w,.102f,.68f},i%2?ice:pink,2,m);
+            if(!i)for(int j=0;j<24;j++)for(int k=0;k<2;k++)
+                box(V{(j-11.5f)*w/12,7.5f+k*.64f,.282f},V{w/12,.64,.04},(j+k)%2?0xfff3e8:0x121530,0,m);
+        }
+    }
+    // Oversized flamingo floats mark the marina entrance.
+    if(map==0)for(int j:{34,59,311,457}){
+        auto a=track.nodes[j];V p=a.p+a.right*((j==59?-1.f:1.f)*25);p.y=2;
+        for(int i=0;i<32;i++){
+            float u=tau*i/32,v=tau*(i+1)/32;
+            pole(p+V{cosf(u)*5,0,sinf(u)*5},p+V{cosf(v)*5,0,sinf(v)*5},1.6f,0xff558c,0,10);
+        }
+        V n=p-a.right*4.58f;pole(n,n+up*8,.99,0xff5381);
+        box(n+up*8,V{3.4,2.88,3.43},0xff629a);
+        box(n+up*8.46f,V{3.68,.78,3.7},0x13182c);
+        pole(n+up*8,n+up*7.7f-a.right*3,.83,gold);
+        pole(n+up*7.7f-a.right*3,n+up*7.1f-a.right*3.4f,.73,0x231336);
+    }
+    if(map==1){
+        box(V{0,.5,0},V{580,1,650},0x577060);
+        box(V{99,1.08,0},V{56,.14,560},0x3e4253);
+        for(int i=-24;i<=24;i++)for(float s:{-1.f,1.f}){
+            box(V{99+s*26,1.36f,i*11.f},V{.8,.34,1},ice,2);
+            box(V{99,1.19f,i*11.f},V{1,.05,6},0xffffff);
+        }
+        for(int j=0;j<5;j++)box(V{-13,7,float(-60+j*24)},V{75,12,23},0x487091,7);
+        V p={48,1,0};pole(p,p+up*34,3.6,0xc3b3a5,0,14);
+        box(p+up*33,V{15,6,15},navy,7);box(p+up*36,V{17,.5,17},gold,2);
+        pole(p+up*36,p+up*44,.18,pink,2);
+    }
+}
+
+
+Mesh prop(Model which){
+    Mesh m;
+    if(which==Crate){
+        m.box(V{},V{1.31,1.31,1.31},0x9e2f92,3);
+        for(int i=0;i<4;i++){
+            M r=turn(i*PiF/2);
+            for(float q:{-.623f,.623f}){
+                m.box(V{q,0,.662},V{.065,1.31,.064},gold,2,r);
+                m.box(V{0,q,.662},V{1.31,.065,.064},gold,2,r);
+            }
+            for(V p:{V{0,.364,.673},V{.18,.216,.673},V{0,.07,.673},V{0,-.074,.673},V{0,-.346,.673}})
+                m.box(p,V{p.y==.364f||p.y==.07f?.455f:.148f,.16,.052},0xffebad,2,r);
+        }
+    }else if(which==Jetliner){
+        m.pole(V{0,0,-13},V{0,0,13},1.82f,0xf8f2ec,0,22);
+        for(int i=0;i<24;i++){
+            float a=tau*i/24,b=tau*(i+1)/24;
+            for(float d:{1.f,-1.f})
+                m.tri(V{cosf(a)*1.83f,sinf(a)*1.83f,13*d},V{cosf(b)*1.83f,sinf(b)*1.83f,13*d},V{0,0,d*17},0xe7dada);
+        }
+        m.tri(V{0,0,12},V{0,7,15},V{0,0,5},pink);
+        for(float d:{1.f,-1.f}){
+            m.quad(V{0,0,-5},V{d*18,0,4},V{d*18,0,6},V{0,0,3},0xbcc4d0);
+            m.tri(V{0,0,9},V{d*6,0,14},V{0,0,14},pink);
+            m.pole(V{d*6,-1,-4},V{d*6,-1,1},1.1,0x446274,0,14);
+            m.box(V{d*18,0,5},V{.3,.24,.71},d>0?ice:pink,2);
+        }
+    }else if(which==Shard)m.box(V{},V{1,1,1},0xffffff,10);
+    else if(which==Shade){
+        for(int i=0;i<36;i++){
+            float a=tau*i/36,b=tau*(i+1)/36;
+            m.tri(V{},V{cosf(a)*1.36f,0,sinf(a)*2.71f},V{cosf(b)*1.36f,0,sinf(b)*2.71f},0x100e23,9);
+        }
+    }else if(which==Torus){
+        for(int i=0;i<48;i++){
+            float a=tau*i/48,b=tau*(i+1)/48;
+            m.pole(V{cosf(a),0,sinf(a)},V{cosf(b),0,sinf(b)},.022f,ice,2,5);
+        }
+    }
+    return m;
+}
+void Scene::car(int id,int color,M m,float dist,float steer,int rim){
+    list.push_back({Model(id),m,color});
+    for(float side:{-1.f,1.f})for(float z:{-1.424f,1.424f}){
+        M axle=mul(trans(V{side*(id==0?.912f:id==1?.857f:.984f),.397f,z}),mul(turn(z<0?-steer*.37f:0),turn(-dist/.39f,V{1,0,0})));
+        list.push_back({Wheel,mul(m,axle),0,rim});
+    }
+}
+void Scene::compose(const Game& g){
+    list.clear();list.push_back({World,matrix_identity_float4x4});
+    auto add=[&](Model id,M m,V p,V dims,int c){list.push_back({id,mul(m,mul(trans(p),scale(dims))),c});};
+    if(g.mode==Garage){
+        eye=V{0,2.67f,8.35f};aim=V{0,1.86f,0};lens=34;
+        M p=mul(trans(V{1.43f,1.03f,0}),turn(2.15f+.17f*sinf(g.t*.5f)+g.orbit));
+        list.push_back({Shade,p});
+        car(g.profile.car,g.color(),p,0,-.24f,g.profile.rim);return;
+    }
+    auto& track=g.road;auto a=track.at(g.s);
+    V p=a.p+a.right*g.x;float k=g.v/60;
+    eye=p-a.dir*(8.1f+1.35f*k)+up*(3.46f+.66f*k+g.air*.52f)+a.right*(g.shake*.297f*sinf(g.t*97)-g.yaw*1.72f);
+    auto ahead=track.at(g.s+10);
+    aim=ahead.p+ahead.right*(g.x*.74f+g.yaw*3.2f)+up*(.28f+g.air*.29f);lens=54+5*k+smooth(g.boost*3)*6;
+    if(g.mode==Brief||g.mode==Results){
+        eye=p+a.dir*7.42f+a.right*(4.68f+1.4f*sinf(g.t*.6f))+up*2.35f;
+        aim=p+up*.98f+a.right*2.11f;lens=39;
+    }
+    for(auto& gate:track.gates){
+        float ds=remainderf(gate.s-g.s,track.length);
+        if(ds< -35||ds>305)continue;
+        if(gate.taken==int(g.s/track.length)&&(gate.kind==Box||gate.kind==Cone)&&abs(ds)<44)continue;
+        M m=track.at(gate.s).pose(gate.x,.075f);
+        if(gate.kind==Box)list.push_back({Crate,mul(mul(m,trans(V{0,1.3f+.23f*sinf(g.t*4+gate.x),0})),mul(turn(g.t*1.8f),turn(.18f,V{0,0,1})))});
+        else if(gate.kind==Cone){
+            for(int j=0;j<7;j++){
+                float h=1.06f-.139f*j;
+                add(Shard,m,V{0,j*.199f,0},V{h,.2,h},(j==2||j==4)?0xffedde:0xf3421f);
+            }
+        }else{
+            if(gate.kind==Ramp)m=mul(m,mul(trans(V{0,.74,0}),turn(.23f,V{1,0,0})));
+            add(Shard,m,V{},V{4,.1,6},gate.kind==Ramp?0xfd276c:0x078f87);
+            for(float z:{-1.7f,0.f,1.7f})for(float d:{-1.f,1.f})
+                add(Shard,mul(m,mul(trans(V{d*.82f,.092f,z}),turn(-d*.49f))),V{},V{1.96,.07,.38},0xffeb63);
+        }
+    }
+    for(auto& b:g.bots){
+        auto n=track.at(b.s);M pose=n.pose(b.x,.065f);
+        list.push_back({Shade,pose});
+        car(b.car,b.car==1?cars[1].color:paints[b.color],mul(pose,turn(b.stun*7-b.lean*.027f)),b.s,b.lean*.05f,0);
+    }
+    list.push_back({Shade,a.pose(g.x,.079f)});
+    M m=mul(a.pose(g.x,.061f+g.air),mul(turn(-g.yaw),mul(turn(g.vz*.014f,V{1,0,0}),turn(.039f*g.input,V{0,0,1}))));
+    car(g.profile.car,g.color(),m,g.s,g.input,g.profile.rim);
+    if(g.boost)for(float d:{-.715f,.715f})
+        add(Shard,m,V{d,.355,2.87},V{.12f,.098f,1.45f+.43f*sinf(g.t*81)},0x5dfdff);
+    if(g.shield)add(Torus,m,V{0,.57f+.26f*sinf(6*g.t),0},V{1.52,1,2.65},ice);
+    for(auto& q:g.sparks)add(Shard,trans(q.p),V{},V{.094f,.071f,.28f}*min(1.f,q.life*5),q.color);
+    if(g.map==1){
+        float d=remainderf(g.s/track.length-.232f,1);
+        V at=track.at(track.length*.232f).p+V{d*3300,18+fabsf(d)*120,0};
+        list.push_back({Jetliner,mul(trans(at),turn(-PiF/2))});
+    }
+}
