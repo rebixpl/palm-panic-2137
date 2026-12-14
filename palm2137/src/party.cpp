@@ -169,9 +169,9 @@ void Scene::party(const Game& g){
         V focus=t<4.6f?g.guest:V{1.4,0,-6};
         float u=t<4.6f?t/4.6f:(t-4.6f)/5.4f;
         aim=origin+focus+up*(t<4.6f?1.47f:1.04f);
-        eye=aim+V{.77f-.94f*u,.17f,1.75f+1.36f*u};lens=39;
-        if(t>=4.6f){eye=aim+V{-.29f+.31f*u,.18f,2.52f+.45f*u};aim.y+=.17f;}
-        else eye=aim+V{.34f-.42f*u,.17f,1.98f+.46f*u};
+        lens=39;
+        if(t>=4.6f){eye=aim+V{-.87f+1.87f*u,.18f,2.29f+.45f*u};aim.y+=.17f;}
+        else eye=aim+V{.89f-1.42f*u,.17f,1.8f+.46f*u};
         if(t>=7.4f&&t<8.8f){
             aim=origin+V{3.6,1.53,-6};eye=aim+V{-.55,.09,2.24};
         }

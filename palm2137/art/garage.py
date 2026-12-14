@@ -296,7 +296,13 @@ def export(col):
             for loop in tri.loops:
                 v=model@m.vertices[m.loops[loop].vertex_index].co
                 n=(normal@m.corner_normals[loop].vector).normalized()
-                out.extend(struct.pack('<6fII',v.x,v.z,-v.y,n.x,n.z,-n.y,(m.attributes['portrait'].data[m.loops[loop].vertex_index].value if 'portrait' in m.attributes else ob['rgb']),ob['kind']))
+                payload=ob['rgb']
+                material=ob['kind']
+                if material in (13,14,15):
+                    material|=m.attributes['temple'].data[m.loops[loop].vertex_index].value<<8
+                    uv=m.uv_layers['PortraitUV'].data[loop].uv
+                    payload=round(max(0,min(1,uv.x))*65535) | (round(max(0,min(1,uv.y))*65535)<<16)
+                out.extend(struct.pack('<6fII',v.x,v.z,-v.y,n.x,n.z,-n.y,payload,material))
         obj.to_mesh_clear()
     with open(os.path.join(root,'assets',col.name+'.mesh'),'wb') as f:
         f.write(struct.pack('<II',*[len(data)//32 for data in output]))

@@ -6,10 +6,10 @@ BLENDER := /Applications/Blender.app/Contents/MacOS/Blender
 all: $(EXE)
 $(EXE): $(wildcard src/* assets/* voices/*.mp3 ../audio/*.mp3) Makefile Info.plist
 	mkdir -p build "$(OUT)/MacOS" "$(OUT)/Resources/assets" "$(OUT)/Resources/audio"
-	clang++ -std=c++20 -arch arm64 -O3 -Wall -Wextra -fobjc-arc src/*.cpp src/main.mm -framework Metal -framework Cocoa -framework QuartzCore -framework AVFoundation -framework CoreText -o "$@"
+	clang++ -std=c++20 -arch arm64 -O3 -Wall -Wextra -fobjc-arc src/*.cpp src/main.mm -framework Metal -framework MetalKit -framework Cocoa -framework QuartzCore -framework AVFoundation -framework CoreText -o "$@"
 	cp Info.plist "$(OUT)/"
 	cp src/palm.metal "$(OUT)/Resources/"
-	cp assets/*.mesh "$(OUT)/Resources/assets/"
+	cp assets/*.mesh assets/*.png "$(OUT)/Resources/assets/"
 	cp ../audio/*.mp3 voices/*.mp3 "$(OUT)/Resources/audio/"
 	codesign --force --sign - "$(APP)"
 run: all
@@ -38,3 +38,8 @@ island:
 .PHONY: party
 party:
 	"$(BLENDER)" -b --factory-startup --python-exit-code 1 --python art/party.py
+
+.PHONY: inspect-heads
+inspect-heads:
+	mkdir -p build
+	"$(BLENDER)" -b art/Party.blend --python-exit-code 1 --python art/inspect_heads.py

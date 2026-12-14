@@ -24,7 +24,7 @@ Po wygranej na wyspie Enter prowadzi na imprezę. Z garażu możesz też wejść
 
 - **07** obejmuje dwa zadania. Na trzech oznaczonych parkietach przytrzymaj **E**, potem podejdź do Jeffreya i zaprowadź go do różowej bramy. Olejek zapewnia chwilową ochronę przed agentami. Poruszaj się przez **WASD** lub strzałki, przytrzymaj **spację**, żeby biec. Enter pomija wstęp.
 - **08** zaczyna się w podziemnym archiwum. Podnieś trzy teczki klawiszem **E**, wejdź w bramę i płyń do Vice City. W porcie schowaj się na dwie sekundy za dowolną skrzynią na zielonym polu. Omiń czerwone kręgi i dotrzyj do białej taksówki.
-- `make party` odtwarza w Blenderze scenę, postacie i rekwizyty. Pliki `art/cast*.json` zawierają kolory wierzchołków twarzy na podstawie dostarczonych zdjęć. W grze wykorzystano osiem kwestii, trzy efekty i instrumentalny utwór z ElevenLabs.
+- `make party` odtwarza w Blenderze scenę, postacie i rekwizyty. Skrypt `art/heads.py` buduje trzy głowy z profili anatomicznych i mapuje dostarczone zdjęcia przez UV. `make inspect-heads` zapisuje w `build/sculpts.png` widoki bez tekstur oraz z teksturami. W grze wykorzystano osiem kwestii, trzy efekty i instrumentalny utwór z ElevenLabs.
 
 ## Wydane paczki
 
@@ -85,15 +85,21 @@ Kod rozgrywki, tras i interfejsu korzysta z C++20. Warstwa Objective-C++ obsług
 
 Gra korzysta z Win32, Direct3D 11, XAudio2 oraz [minimp3](https://github.com/lieff/minimp3) do dekodowania MP3. Ustawienia i postępy trafiają do `%LOCALAPPDATA%\Palm Panic 2137\profil.txt`.
 
-Do kompilacji ze źródeł potrzebujesz Visual Studio 2022 z narzędziami C++, Windows SDK i Clang dla Windows. W Developer PowerShell dla x64 przejdź do katalogu `palm2137` i wykonaj `./windows/build.ps1`. Skrypt pobiera przypiętą wersję nagłówka minimp3, sprawdza jego SHA-256 i tworzy archiwum w `build/windows`. Opcja `PalmPanic2137.exe --test` sprawdza m.in. prezentację klatek, zapis profilu i symulację 12 wyścigów oraz zapisuje zrzuty z programowego renderera Direct3D WARP do podkatalogu `build`.
+Do kompilacji ze źródeł potrzebujesz Visual Studio 2022 z narzędziami C++, Windows SDK i Clang dla Windows. W Developer PowerShell dla x64 przejdź do katalogu `palm2137` i wykonaj `./windows/build.ps1`. Skrypt pobiera przypiętą wersję nagłówka minimp3, sprawdza jego SHA-256 i tworzy archiwum w `build/windows`. Opcja `PalmPanic2137.exe --test` sprawdza m.in. prezentację klatek, zapis profilu i symulację 16 wyścigów oraz zapisuje zrzuty z programowego renderera Direct3D WARP do podkatalogu `build`.
 
 ### macOS
 
 Z tego folderu na Macu Apple Silicon z Xcode możesz wykonać poniższe polecenia.
 
 - `make run` buduje aplikację i ją otwiera. Korzysta z modeli w assets, nowych nagrań ElevenLabs w voices oraz dźwięków pierwszej części w ../audio.
-- `make check` uruchamia testy fizyki, misji, radia, 12 wyścigów i renderowania Metal. Zrzuty gry zapisują się w build. Test używa osobnego stanu i nie zmienia postępów użytkownika.
+- `make check` uruchamia testy fizyki, misji, radia, 16 wyścigów i renderowania Metal. Zrzuty gry zapisują się w build. Test używa osobnego stanu i nie zmienia postępów użytkownika.
 - `make inspect` uruchamia Blendera, renderuje zestaw 12 ujęć oraz zbliżenie kierowcy w build.
 - `make models` generuje z art/garage.py nową scenę art/PalmGarage.blend i pliki siatek. Nadpisuje scenę, więc przed ponownym generowaniem zachowaj osobną kopię ręcznych zmian w Blenderze.
 
 Wersja w asemblerze nadal ma własną aplikację i Makefile w katalogu nadrzędnym.
+
+### Materiały i oświetlenie na Macu
+
+Cztery atlasy z GPT Image w katalogu `assets` zawierają 16 próbek powierzchni. Przy starcie `src/materials.hpp` wylicza z jasności próbek przybliżoną wysokość, normalne, zacienienie zagłębień i chropowatość. Własny kolor obiektu nadaje odcień materiałowi. Szyby wykorzystują też odbicia, a woda, ogień, neony i lustra mają osobne shadery.
+
+Metal oblicza gęstość chmur w przestrzeni 3D, światło wewnątrz chmur oraz ich cień na ziemi. Woda korzysta z uproszczonego odbicia chmur. Po renderze sceny gra dodaje dwie skale poświaty, wyostrzenie, kompresję świateł i korekcję barw. Interfejs jest rysowany na końcu.

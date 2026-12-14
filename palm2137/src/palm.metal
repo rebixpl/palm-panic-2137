@@ -1,9 +1,9 @@
 #include <metal_stdlib>
 using namespace metal;
 struct Frame {float4x4 vp,light,inv;float4 eye,sun,info,wake;};
-struct Instance {float4x4 model;float4 paint;};
+struct Instance {float4x4 model;float4 paint;uint surface;};
 struct Vertex {packed_float3 p,n;uint col,k;};
-struct Out {float4 pos[[position]];float3 w,n,color;uint k [[flat]];float2 mirrorUV;};
+struct Out {float4 pos[[position]];float3 w,n,color;uint k [[flat]];float2 mirrorUV,st;float3 tangent;float signB;uint layer [[flat]];};
 struct Screen {float4 pos[[position]];float2 uv;};
 vertex Screen screen(uint i[[vertex_id]]){
     float2 p=float2(i==2?3:-1,i==1?3:-1);
@@ -17,7 +17,31 @@ vertex Out worldVert(uint i[[vertex_id]],device const Vertex *v[[buffer(0)]],con
     float3 c=float3((a.col>>16)&255,(a.col>>8)&255,a.col&255)/255.;
     if(a.k==1||a.k==10)c=obj.paint.rgb;
     if(a.k==3&&obj.paint.a>0)c=obj.paint.a==1?float3(1,.64,.19):float3(.118,.14,.18);
-    return {f.vp*w,w.xyz,(obj.model*float4(a.n,0)).xyz,c,a.k,float2((.56-a.p.x)/.36,(.352-a.p.y)/.102)};
+    uint k=a.k&255u;
+    if(k>=13&&k<=15)c=float3(float(a.col&65535u)/65535.,1.-float(a.col>>16)/65535.,float(a.k>>8)/255.);
+    uint layer=obj.surface;
+    if(k==5||a.col==0x3e4253)layer=0;
+    else if(k==1)layer=7;
+    else if(k==3||a.col==0x49385b||a.col==0x5d4167)layer=12;
+    else if(k==4||k==7)layer=13;
+    else if(a.col==0xb0a595||a.col==0x977952||a.col==0x1b1416)layer=15;
+    else if(a.col==0xc37d55||a.col==0xb87858||a.col==0xc89278||a.col==0x6a3b2a)layer=14;
+    else if(a.col==0x06715a||a.col==0x259c60||a.col==0x6bbd40||a.col==0x108468||a.col==0x56b865)layer=11;
+    else if(a.col==0x905232||a.col==0x784138||a.col==0xc08658||a.col==0x663747)layer=10;
+    else if(a.col==0xffedcf||a.col==0x675770||a.col==0x584961||a.col==0xf9eed7)layer=8;
+    else if(a.col==0xffdb91)layer=2;
+    else if(a.col==0xacc966||a.col==0x73ad51||a.col==0x458858||a.col==0x428253||a.col==0x577060)layer=3;
+    else if(a.col==0xb88153||a.col==0xc79568||a.col==0x95562e||a.col==0x82412e||a.col==0x945d3d)layer=4;
+    constexpr float size[]={3.8,4.,4.,5.,3.,.84,.48,1.1,4.,.36,2.,1.4,.75,2.,.19,.33};
+    // Choose a single projection per triangle even on smoothly shaded meshes.
+    uint j=i-i%3;
+    float3 n=abs(cross(float3(v[j+1].p)-float3(v[j].p),float3(v[j+2].p)-float3(v[j].p)));
+    bool side=n.x>max(n.y,n.z),top=!side&&n.y>n.z;
+    float3 t=side?float3(0,0,1):float3(1,0,0);
+    float3 b=top?float3(0,0,1):float3(0,1,0);
+    float2 st=float2(dot(float3(a.p),t),dot(float3(a.p),b))/size[layer];
+    return {f.vp*w,w.xyz,(obj.model*float4(a.n,0)).xyz,c,k,float2((.56-a.p.x)/.36,(.352-a.p.y)/.102),st,
+            (obj.model*float4(t,0)).xyz,sign(dot(cross(float3(a.n),t),b)),layer};
 }
 float hash(float2 p){float3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(float2 p){
@@ -30,23 +54,61 @@ float3 sky(float3 d,constant Frame &f){
     float3 mid=night?float3(.15,.064,.39):day?float3(.27,.72,1.):float3(.95,.218,.44);
     float3 low=night?float3(.65,.098,.38):day?float3(1,.84,.61):float3(1.38,.54,.27);
     float3 col=mix(mix(low,mid,smoothstep(.0,.22,h)),high,smoothstep(.11,.48,h));
-    float3 sun=normalize(float3(.32,night?.235:(f.info.y<0?.081:.146),-1));
+    float3 sun=f.sun.xyz;
     float ds=length(d-sun),r=night?.051:(f.info.y<0?.079:.105);
     float3 glow=night?float3(.44,.55,1):float3(1,.49,.11);
     col+=glow*(.21*exp(-ds*4)+.48*exp(-abs(ds-r)*23));
-    if(ds<r&&(night||day||d.y>.14||fract(d.y*56)>.235))col+=glow*1.52+float3(.66,.62,.34);
-    if(night)col+=step(.998,hash(floor(d.xy*650)))*smoothstep(.06,.32,h)*.61;
-    else{
-        float2 p=d.xz/max(h,.025)*float2(1.8,5.4)+f.eye.w*.026;
-        col+=smoothstep(.55,.82,noise(p)*.71+noise(p*2.7)*.29)*smoothstep(0.,.21,h)*float3(.3,.18,.16);
-    }
+    if(night){
+        col+=step(.998,hash(floor(d.xy*650)))*smoothstep(.06,.32,h)*.61;
+        if(ds<r){
+            float2 uv=(d.xy-sun.xy)/r;
+            float crater=noise(uv*5)*.24+noise(uv*13)*.11;
+            col=float3(.83,.94,1.18)*(1.36-crater-.3*uv.x);
+        }
+    }else if(ds<r&&(day||d.y>.14||fract(d.y*56)>.235))col+=glow*1.52+float3(.66,.62,.34);
     return col;
 }
-fragment float4 background(Screen in[[stage_in]],constant Frame&f[[buffer(1)]]){
-    float4 w=f.inv*float4(in.uv*float2(2,-2)+float2(-1,1),.98,1);
-    return float4(sky(normalize(w.xyz/w.w-f.eye.xyz),f),1);
+float density(texture3d<float> volume,float3 p,float time){
+    constexpr sampler repeat3(filter::linear,address::repeat);
+    float h=(p.y-95.)/86.;
+    float3 q=(p+float3(2.2,0,.68)*time)*float3(.008,.015,.008)/64.;
+    float v=.58*volume.sample(repeat3,q,level(0)).r+
+            .28*volume.sample(repeat3,q*2.35,level(0)).r+
+            .14*volume.sample(repeat3,q*6.2,level(0)).r;
+    return saturate(5.2*(v-.49-.52*(h-.45)*(h-.45)))*smoothstep(0.,.21,h)*(1-smoothstep(.72,1.,h));
 }
-fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<float> depth[[texture(0)]],texture2d<float> rear[[texture(1)]]){
+float cloudShadow(texture3d<float> volume,float3 p,constant Frame &f){
+    float3 stepSun=f.sun.xyz/f.sun.y;
+    float3 samplePos=p+(132.-p.y)*stepSun;
+    float optical=density(volume,samplePos,f.eye.w)+density(volume,samplePos+stepSun*21.,f.eye.w);
+    return exp(-.54*optical);
+}
+fragment float4 background(Screen in[[stage_in]],constant Frame&f[[buffer(1)]],texture3d<float> volume[[texture(6)]]){
+    float4 w=f.inv*float4(in.uv*float2(2,-2)+float2(-1,1),.98,1);
+    float3 d=normalize(w.xyz/w.w-f.eye.xyz),clearSky=sky(d,f);
+    if(d.y<.025||f.eye.y>180.)return float4(clearSky,1);
+    bool night=f.info.y==2||f.info.y>=5;
+    bool sunset=f.info.y<=0;
+    float3 key=night?float3(.48,.57,.97):sunset?float3(1.47,.72,.44):float3(1.25,1.14,1.02);
+    float3 fill=night?float3(.066,.055,.16):sunset?float3(.48,.16,.35):float3(.41,.57,.79);
+    float ds=86./(16.*d.y);
+    float3 p=f.eye.xyz+d*(max(0.,95.-f.eye.y)/d.y+ds*hash(floor(in.pos.xy)));
+    float rim=powr(saturate(dot(d,f.sun.xyz)),12.);
+    float trans=1.;
+    float3 scatter=0;
+    for(int i=0;i<16&&trans>.035;i++,p+=ds*d){
+        float rho=density(volume,p,f.eye.w);
+        if(rho<.003)continue;
+        float shade=exp(-1.6*density(volume,p+f.sun.xyz*29.,f.eye.w)-.8*density(volume,p+f.sun.xyz*66.,f.eye.w));
+        float a=1.-exp(-rho*ds*.042);
+        scatter+=trans*a*(fill*(.65+.005*(p.y-95.))+key*shade*(.58+.76*rim));
+        trans*=1.-a;
+    }
+    return float4(mix(clearSky,clearSky*trans+scatter,smoothstep(.025,.16,d.y)),1);
+}
+fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<float> depth[[texture(0)]],texture2d<float> rear[[texture(1)]],
+    texture2d<float> host[[texture(2)]],texture2d<float> fox[[texture(3)]],texture2d<float> mc[[texture(4)]],
+    texture2d_array<float> maps[[texture(5)]],texture3d<float> volume[[texture(6)]]){
     if(in.k==12){
         constexpr sampler mir(filter::linear,address::clamp_to_edge);
         return float4(rear.sample(mir,in.mirrorUV).rgb*float3(.82,.94,1),1);
@@ -54,7 +116,28 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     float3 p=in.w,N=normalize(in.n),V=normalize(f.eye.xyz-p),L=f.sun.xyz;
     if(dot(V,N)<0)N=-N;
     float dist=length(f.eye.xyz-p),night=float(f.info.y==2||f.info.y>=5),time=f.eye.w;
-    float3 base=in.color,ref=reflect(-V,N);
+    float3 base=in.color;
+    float rough=.82;
+    if(in.k==0||in.k==1||in.k==3||in.k==4||in.k==5||in.k==7||in.k==8){
+        constexpr sampler tile(filter::linear,mip_filter::linear,address::mirrored_repeat,max_anisotropy(4));
+        uint layer=in.layer;
+        float3 axis=in.tangent-N*dot(in.tangent,N);
+        float3 T=axis*rsqrt(max(1.e-8,dot(axis,axis)));
+        float3 B=cross(N,T)*in.signB;
+        float2 st=in.st;
+        float4 m=maps.sample(tile,st,layer);
+        if(dist<15.&&layer!=7){
+            st+=(m.b-.5)*float2(dot(V,T),dot(V,B))*.009*(1.-smoothstep(5.,15.,dist));
+            m=maps.sample(tile,st,layer);
+        }
+        float4 albedo=maps.sample(tile,st,layer+16);
+        base*=2.*albedo.rgb*albedo.a;
+        rough=m.a;
+        float2 slope=(2.*m.xy-1.)*mix(float2(1),float2(-1),step(.5,fract(st*.5)));
+        N=normalize(N+(slope.x*T+slope.y*B)*(layer==7||layer==13?.08:.46));
+    }
+    float3 ref=reflect(-V,N);
+
     float fres=powr(saturate(1-dot(N,V)),3.);
     float3 specLight=mix(float3(1,.83,.65),float3(.64,.77,1.),night);
     float3 fog=mix(float3(.97,.51,.47),float3(.216,.11,.41),night);
@@ -65,11 +148,20 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     float light=1;
     if(all(uv>0.)&&all(uv<1.)&&shadow.z>0&&shadow.z<1){
         constexpr sampler ss(coord::normalized,filter::linear,address::clamp_to_edge,compare_func::less_equal);
-        light=depth.sample_compare(ss,uv,shadow.z-.0004);
+        light=0.;
+        for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
+            light+=.25*depth.sample_compare(ss,uv+float2(i,j)*.62/float(depth.get_width()),shadow.z-.0004);
     }
+    if(light>.01&&f.info.y!=6)light*=cloudShadow(volume,p,f);
     float lambert=max(0.,dot(N,L))*light;
     float3 ambient=mix(float3(.54,.56,.71),float3(.37,.32,.61),night)+.13*N.y;
-    c=base*(ambient+specLight*(.59*lambert));
+    c=base*(ambient+specLight*(.72*lambert));
+    c+=specLight*light*(1.-rough)*.31*powr(saturate(dot(ref,L)),mix(115.,7.,rough));
+    if(f.info.y==5&&in.k==0){
+        float key=saturate(dot(N,normalize(float3(-.5,.65,.76))));
+        c+=base*(.15+.45*key)*float3(1,.86,.72);
+        c+=fres*base*float3(.12,.28,.45);
+    }
     if(in.k==6){
         float2 q=p.xz;
         float2 slope=float2(0);
@@ -88,9 +180,15 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         float shoal=smoothstep(495.,635.,abs(q.y-895.));
         float3 water=mix(float3(.012,.153,.245),float3(.025,.55,.49),shoal);
         water=mix(water,float3(.016,.047,.128),night);
-        float glint=powr(saturate(dot(ray,normalize(float3(.32,.147,-1)))),180.);
-        c=mix(water*(.85+.22*ripple),sky(float3(ray.x,abs(ray.y),ray.z),f),fr);
-        c+=glint*float3(1,.79,.51)*1.6;
+        float glint=powr(saturate(dot(ray,L)),180.);
+        float3 reflected=sky(float3(ray.x,abs(ray.y),ray.z),f);
+        if(ray.y>.04){
+            float3 cloudPos=p+ray*((136.-p.y)/ray.y);
+            float cloud=density(volume,cloudPos,time)*smoothstep(.04,.18,ray.y);
+            reflected=mix(reflected,mix(float3(.84,.84,.91),float3(.12,.13,.31),night),cloud*.72);
+        }
+        c=mix(water*(.73+.12*light+.22*ripple),reflected,fr);
+        c+=glint*specLight*light*1.6;
         float2 trail=(q-f.wake.xy)*f.wake.z;
         if(f.wake.w>0&&trail.y>0&&trail.y<27){
             float d=abs(trail.x)-1.4-.26*trail.y;
@@ -129,11 +227,17 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         c+=mix(float3(.21,.56,.81),float3(.88,.09,.38),wet)*streak*night*.31;
         c+=sky(ref,f)*(.11+.18*night)*fres*smoothstep(.23,.74,wet);
         c+=(hash(floor(p.xz*66))-.5)*.043+noise(p.xz*.78)*.036;
-        c+=specLight*powr(saturate(dot(ref,L)),13.)*.14;
+        c+=specLight*powr(saturate(dot(ref,L)),13.)*.14*light;
         c+=night*float3(.143,.054,.21)*(.3+noise(p.xz*.39));
     }
     if(in.k==2||in.k==10)c=base*(in.k==2?1.87:1.28);
-    if(in.k==13)c=base*base*.72+base*.16;
+    if(in.k>=13&&in.k<=15){
+        constexpr sampler skin(filter::linear,mip_filter::linear,address::clamp_to_edge);
+        float3 photo=in.k==13?host.sample(skin,base.xy).rgb:in.k==14?fox.sample(skin,base.xy).rgb:mc.sample(skin,base.xy).rgb;
+        float3 tint=in.k==13?float3(.72,.47,.35):in.k==14?float3(.78,.57,.47):float3(.415,.23,.165);
+        float key=saturate(dot(N,normalize(float3(-.5,.65,.76))));
+        c=mix(photo,tint,base.z)*(.66+key*.35+lambert*.12)+float3(.045,.07,.13)*fres;
+    }
     if(in.k==11){
         float flame=noise(p.xz*.87+float2(p.y*.35,time*3.))+noise(p.xy*1.5-time*2.)*.47;
         float heat=saturate(.64*dot(N,V)+1.2*flame-.63);
@@ -152,19 +256,38 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
 constexpr sampler linearSampler(filter::linear,address::clamp_to_edge);
 fragment float4 extractGlow(Screen in[[stage_in]],texture2d<float> image[[texture(0)]]){
     float3 c=image.sample(linearSampler,in.uv).rgb;
-    return float4(c*max(0.,max(c.r,max(c.g,c.b))-.98)*.68,1);
+    float peak=max(c.r,max(c.g,c.b));
+    float knee=clamp(peak-.66,0.,.56);
+    return float4(c*(max(knee*knee/1.12,peak-.94)/max(peak,.001)),1);
 }
 fragment float4 post(Screen in[[stage_in]],texture2d<float> image[[texture(0)]],texture2d<float> blur[[texture(1)]],constant Frame&f[[buffer(1)]]){
     float2 uv=in.uv,d=uv-.5;
     float3 c=image.sample(linearSampler,uv).rgb;
+    float2 px=1./float2(f.info.x,f.info.w);
+    float3 neighbors=image.sample(linearSampler,uv+float2(px.x,0)).rgb+image.sample(linearSampler,uv-float2(px.x,0)).rgb
+                    +image.sample(linearSampler,uv+float2(0,px.y)).rgb+image.sample(linearSampler,uv-float2(0,px.y)).rgb;
+    c+=clamp((c-neighbors*.25)*.21,-.032,.032);
     float3 glow=0;
-    for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)glow+=blur.sample(linearSampler,uv+float2(i*.0028,j*.005)).rgb*(1./25.);
-    c+=glow*.42;
+    for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
+        float2 offset=float2(i,j);
+        float weight=exp(-dot(offset,offset)*.36);
+        glow+=weight*blur.sample(linearSampler,uv+offset*px*6.).rgb;
+        glow+=.38*weight*blur.sample(linearSampler,uv+offset*px*17.).rgb;
+    }
+    c+=glow*.045;
     if(f.info.z>.001){
         for(int i=1;i<=5;i++)c=mix(c,image.sample(linearSampler,uv-d*(.009*i)).rgb,f.info.z*dot(d,d)*.33);
     }
     c*=1.078-.41*dot(d,d);
-    c=mix(c,1.-exp(-1.75*c),smoothstep(.63,1.35,c));
+    // Continuous highlight roll-off, with a different shadow lift at night.
+    float3 excess=max(c-.69,0.);
+    c=min(c,.69)+.31*(1.-exp(-excess/.31));
+    float luma=dot(c,float3(.2126,.7152,.0722));
+    bool night=f.info.y==2||f.info.y>=5;
+    c=mix(float3(luma),c,night?1.035:1.06);
+    c+=float3(.012,.024,.044)*(1.-smoothstep(.0,.48,luma))*(night?.84:.46);
+    c+=float3(.022,.009,-.018)*smoothstep(.38,.88,luma)*(night?.12:1.);
+    c+=(hash(in.pos.xy)-.5)/255.;
     if(f.info.y<0)c*=.30+.7*smoothstep(.06,.51,uv.x);
     return float4(saturate(c),1);
 }

@@ -16,34 +16,7 @@ def save(x,y=0):
 def ring(p,r,t,c,k=0,rot=(0,0,0)):
     bpy.ops.mesh.primitive_torus_add(major_radius=r,minor_radius=t,major_segments=32,minor_segments=8,location=p,rotation=rot)
     g.finish(bpy.context.object,c,k,smooth=True)
-def portrait(i,z):
-    import json
-    # Colour samples are projected onto the front hemisphere of a sculpted head.
-    path=os.path.join(root,'art','cast'+str(i)+'.json')
-    coords={1:(1830,417,66,95),3:(1473,639,94,137),4:(179,585,106,158)}
-    cx,cy,w,h=coords[i]
-    if os.path.exists(path) and len(json.load(open(path)))==129*145:colors=json.load(open(path))
-    else:
-        im=bpy.data.images.load(os.environ['CAST'+str(i)])
-        pixels=im.pixels[:];W,H=im.size;colors=[]
-    vs=[];fs=[]
-    for j in range(129):
-        a=(j/128-.5)*pi
-        for k in range(145):
-            b=(k/144-.5)*pi
-            u=cos(a)*sin(b);v=sin(a)
-            nose=.05*math.exp(-40*(u*u+(v+.12)**2))
-            vs.append((u*.225,-.065-.205*cos(a)*cos(b)-nose,z+.29*v))
-            if len(colors)<len(vs):
-                idx=4*((H-1-int(cy-h*v))*W+int(cx+w*u))
-                colors.append(sum(int(min(255,255*pixels[idx+c]**.45))<<(16-8*c) for c in range(3)))
-            q=len(vs)-1
-            if j*k:fs.append((q-146,q-145,q,q-1))
-    json.dump(colors,open(path,'w'))
-    ob=mesh('Portrait',vs,fs,skin,13)
-    attr=ob.data.attributes.new('portrait','INT','POINT')
-    attr.data.foreach_set('value',colors)
-    for poly in ob.data.polygons:poly.use_smooth=True
+from heads import face
 for i,name in enumerate(['dancer','host','agent','fox','mc','patrol']):
     begin(name)
     color=[0x17c4ad,0x24222a,0x171933,0xff863b,0xffe6f4,0x1848ae][i]
@@ -52,7 +25,7 @@ for i,name in enumerate(['dancer','host','agent','fox','mc','patrol']):
     z=h+.61
     ball((0,0,h+.13),(.278,.179,.38),color)
     box((0,0,h-.107),(.427,.297,.13),navy,0,.043)
-    ball((0,.027,z),(.227,.196,.269),color if fur else 0x462e27 if i==4 else skin)
+    if i not in (1,3,4):ball((0,.027,z),(.227,.196,.269),color if fur else 0x462e27 if i==4 else skin)
     for d in [-1,1]:
         bar((d*.217,0,h+.33),(d*.322,-.047,h+.066),.1,color)
         bar((d*.322,-.047,h+.066),(d*.284,-.206,h-.008),.076,navy if i==2 else color if fur else skin)
@@ -60,19 +33,14 @@ for i,name in enumerate(['dancer','host','agent','fox','mc','patrol']):
         if fur:
             ball((d*.14,0,z+.219),(.098,.071,.165),color).rotation_euler.y=d*.39
             ball((d*.14,-.046,z+.22),(.059,.045,.112),pink)
-            ball((d*.074,-.187,z-.07),(.097,.086,.092),white)
-        else:
+        if i not in (1,3,4):
             ball((d*.218,0,z),(.045,.054,.084),skin)
-        box((d*.097,-.203,z+.023),(.181,.066,.094),navy,0,.023)
-        box((d*.093,-.239,z+.044),(.108,.007,.012),[ice,gold,ice,pink,gold,white][i],2)
+            box((d*.097,-.203,z+.023),(.181,.066,.094),navy,0,.023)
+            box((d*.093,-.239,z+.044),(.108,.007,.012),white,2)
         if i in (1,2):
             bar((d*.116,-.126,h+.385),(0,-.191,h+.137),.018,ice if i==2 else gold,2)
-    ball((0,-.226 if not fur else -.269,z-.032),(.042,.041,.039),navy if fur else skin)
+    if i not in (1,3,4):ball((0,-.226,z-.032),(.042,.041,.039),skin)
     if i==1:
-        for j in range(13):
-            a=pi*j/12
-            ball((.191*cos(a),-.014,z+.161+.097*sin(a)),(.062,.134,.065),0xac9f92 if j%2 else 0xc3b7a4)
-        for d in [-1,1]:ball((d*.063,-.208,z-.088),(.088,.032,.035),0xb9ae9d).rotation_euler.y=-d*.2
         ring((0,-.201,h+.103),.057,.015,gold,2,(pi/2,0,0))
     elif i in (0,2,5):
         ball((0,.027,z+.199),(.253,.225,.108),navy if i==2 else pink)
@@ -85,9 +53,9 @@ for i,name in enumerate(['dancer','host','agent','fox','mc','patrol']):
         box((0,.163,h+.153),(.31,.123,.384),navy,0,.051)
         sign((0,.231,h+.15),'2137',.116,gold,False,2)
     if fur:
-        ball((0,.071,z+.023),(.278,.225,.301),color)
+        ball((0,.122,z+.023),(.253,.173,.287),color)
         for d in [-1,1]:
-            ball((d*.217,.006,z-.141),(.074,.118,.123),white)
+            ball((d*.217,.006,z-.141),(.049,.092,.103),white)
         box((0,.087,.48),(.71,.61,.144),navy,0,.046)
         box((0,.294,.817),(.66,.121,.689),navy,0,.051)
         for d in [-1,1]:
@@ -103,16 +71,7 @@ for i,name in enumerate(['dancer','host','agent','fox','mc','patrol']):
         box((0,-.328,.879),(.46,.058,.222),navy,0,.024)
         sign((0,-.36,.884),'DJ HAWK',.102,ice,True,2)
     if i in (1,3,4):
-        # Remove the generic glasses and muzzle beneath the portrait.
-        for o in list(g.collection.objects):
-            if o.location.z>z-.16 and o.location.y<-.12 and o.location.z<z+.135:
-                bpy.data.objects.remove(o,do_unlink=True)
-        portrait(i,z)
-        if i==3:
-            for d in (-1,1):
-                ring((d*.089,-.278,z+.011+d*.034),.073,.007,0x714a38,0,(pi/2,0,0))
-                bar((d*.16,-.266,z+.018+d*.034),(d*.223,-.016,z+.014),.007,navy)
-            bar((-.019,-.281,z+.004),(.019,-.281,z+.017),.008,navy)
+        face(i,z)
         if i==4:
             sign((0,-.189,h+.13),'OIL',.132,pink,True,2)
             ring((0,-.017,h+.39),.165,.019,gold,2)

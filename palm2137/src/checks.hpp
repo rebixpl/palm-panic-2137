@@ -49,7 +49,7 @@ static void mechanics(Renderer& r){
         };
         go(0,-9);go(2,3);go(2,6);go(0,7);go(2,1);go(0,0);go(2,-5);
         assert(g.progress==3);go(2,8);go(0,9);assert(g.map==7);g.held[13]=true;
-        for(int i=0;i<4000&&g.map==7;i++){g.tick(dt);if(i==1500)r.capture(g,"return");}
+        for(int i=0;i<4000&&g.map==7;i++){g.tick(dt);if(i==650)r.capture(g,"moon");if(i==1500)r.capture(g,"return");}
         assert(g.map==8);g.held[13]=false;r.capture(g,"skyline");
         for(int i=0;i<320;i++)g.tick(dt);
         r.capture(g,"port");
