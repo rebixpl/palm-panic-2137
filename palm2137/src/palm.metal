@@ -125,6 +125,66 @@ float4 localReflection(float3 d,texture2d<float> panorama){
     color.a*=1.-smoothstep(.72,1.,abs(q.y));
     return color;
 }
+// Finite light shafts. Evaluate the distance between the viewing ray and
+// the fixture axis, stopping the integration at the first visible surface.
+float shaft(float3 eye,float3 ray,float dist,float3 lamp,float3 target){
+    float3 axis=target-lamp;
+    float len=length(axis);
+    axis/=len;
+    float3 w=eye-lamp;
+    float b=dot(axis,ray);
+    float t=clamp((dot(axis,w)*b-dot(ray,w))/max(.001,1.-b*b),0.,dist);
+    float3 q=w+t*ray;
+    float h=clamp(dot(axis,q),0.,len);
+    float radius=.12+.105*h;
+    float3 delta=q-axis*h;
+    return exp(-dot(delta,delta)/(radius*radius))*(1.-exp(-t*.6))/(1.+h*.23);
+}
+float spill(float3 p,float3 n,float3 source,float radius){
+    float3 v=source-p;
+    float r2=dot(v,v);
+    float cosine=saturate(dot(n,v)*rsqrt(.001+r2));
+    return (.18+.82*cosine)*exp(-r2/(radius*radius));
+}
+float3 missionLight(float3 p,float3 n,float3 eye,float3 view,float dist,float time,float map,float3 base){
+    float3 energy=0.,mist=0.;
+    float3 teal=float3(.035,.68,1.),pink=float3(1.,.04,.39),warm=float3(1.,.42,.09);
+    if(map==5){
+        float3 origin=float3(-311,6,194);
+        float3 q=p-origin;
+        for(int i=0;i<4;i++){
+            float side=(i%2==0)?-1.:1.;
+            float phase=time*1.28+float(i)*1.57;
+            float3 lamp=float3(side*(i<2?7.:3.),6.4,-8.7);
+            float3 target=float3(side*4.+4.8*sin(phase),0.,1.5+5.*cos(phase));
+            float3 tint=i==0||i==3?teal:pink;
+            float3 delta=q-target;
+            energy+=tint*(.85*exp(-dot(delta,delta)*.32)+.41*spill(q,n,lamp,5.));
+            mist+=tint*shaft(eye-origin,-view,dist,lamp,target)*.49;
+        }
+        energy+=mix(teal,pink,.5+.5*sin(q.z*.55+time))*exp(-abs(abs(q.x)-11.)*.52)*.64;
+    }else if(map==6||map==8){
+        bool vault=map==6;
+        float spacing=vault?4.:6.;
+        float row=clamp(round((p.z+(vault?7.:6.))/spacing),0.,vault?3.:2.);
+        float3 lamp=float3(p.x<0.?-11.73:11.73,vault?3.9:5.7,row*spacing-(vault?7.:6.));
+        float3 tint=vault?warm*(.93+.055*sin(time*9.+row)+.04*sin(time*14.)):p.x<0.?teal:float3(1.,.48,.21);
+        energy+=tint*spill(p,n,lamp,vault?4.6:5.4)*1.6;
+        if(vault){
+            float3 arch=float3(p.x<0.?-5.:5.,4.,-8.56);
+            energy+=warm*spill(p,n,arch,5.)*1.22;
+            energy+=teal*spill(p,n,float3(0,3,-10),3.7)*.53;
+        }else{
+            float3 beacon=float3(8,2.8,-7);
+            energy+=mix(teal,pink,smoothstep(-.8,.8,sin(time*6.)))*spill(p,n,beacon,4.)*1.36;
+        }
+    }else if(map==10){
+        energy+=pink*exp(-abs(abs(p.x)-8.9)*.58)*.76;
+        energy+=teal*spill(p,n,float3(0,3,-3),3.2)*.86;
+        energy+=float3(.16,.29,1.)*exp(-abs(p.z+6.2)*.46)*.66;
+    }
+    return energy*(.19+base*.82)+mist;
+}
 fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<float> depth[[texture(0)]],texture2d<float> rear[[texture(1)]],
     texture2d<float> previous[[texture(10)]],texture2d<float> panorama[[texture(9)]],texture2d<float> host[[texture(2)]],texture2d<float> fox[[texture(3)]],texture2d<float> mc[[texture(4)]],
     texture2d<float> sam[[texture(7)]],texture2d<float> papa[[texture(8)]],
@@ -191,7 +251,8 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     c=base*(ambient+specLight*(1.04*lambert));
     c+=specLight*light*(1.-rough)*.31*powr(saturate(dot(ref,L)),mix(115.,7.,rough));
     if(in.layer==14&&in.k==0)c+=base*float3(.28,.22,.17)*(1.-smoothstep(.65,1.3,dist));
-    if(f.info.y==5&&in.k==0){
+    if(f.info.y==5&&in.layer==3)c*=float3(.18,.24,.39);
+    if(f.info.y==5&&in.k==0&&in.layer!=3){
         float key=saturate(dot(N,normalize(float3(-.5,.65,.76))));
         c+=base*(.15+.45*key)*float3(1,.86,.72);
         c+=fres*base*float3(.12,.28,.45);
@@ -208,18 +269,31 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         c+=specLight*highlight*.94+ambientSky*(.046+.21*fres)*smoothstep(-.4,.4,ref.y);
         c+=float3(.12,.19,.29)*fres;
     }
+    if(f.info.y==9&&in.layer==0&&in.k==0&&abs(p.y-2.)<.08){
+        float patch=noise(p.xz*.19);
+        float tyre=abs(abs(p.x)-4.)+.24*patch;
+        c*=1.-.24*(1.-smoothstep(.25,1.23,tyre));
+        c+=sky(ref,f)*fres*smoothstep(.32,.85,patch)*.38;
+    }
+    if(f.info.y==11&&in.k==0){
+        float3 cell=floor(p*8.+N*.02);
+        c*=.93+.14*hash(cell.xz+cell.y*13.);
+        c+=base*float3(.28,.155,.05)*saturate(N.y+.45);
+    }
     if(in.k==6){
         float2 q=p.xz;
         float2 slope=float2(0);
         float2 dir=float2(.81,.586);
-        float freq=.82,amp=.087;
+        float footprint=max(length(dfdx(q)),length(dfdy(q)));
+        q+=float2(noise(q*.038+time*.067),noise(q*.057-time*.041))*3.2;
+        float freq=.52,amp=.075;
         for(int i=0;i<6;i++){
-            slope+=dir*cos(dot(q,dir)*freq+time*(1.4+sqrt(freq)))*amp;
+            slope+=dir*cos(dot(q,dir)*freq+time*(1.4+sqrt(freq)))*amp*(1.-smoothstep(.72,3.,freq*footprint));
             dir=float2(dir.x*.36-dir.y*.933,dir.x*.933+dir.y*.36);
             freq*=1.83;amp*=.81;
         }
         float ripple=noise(q*float2(2.1,6.3)+time*1.7);
-        slope+=(ripple-.5)*.11;
+        slope+=(ripple-.5)*.11*(1.-smoothstep(.08,.38,footprint));
         float3 wn=normalize(float3(slope.x,1,slope.y));
         float3 ray=reflect(-V,wn);
         float fr=.035+.74*powr(1-saturate(dot(V,wn)),4.);
@@ -235,11 +309,14 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         }
         c=mix(water*(.73+.12*light+.22*ripple),reflected,fr);
         c+=glint*specLight*light*1.6;
-        float2 trail=(q-f.wake.xy)*f.wake.z;
+        float2 trail=(p.xz-f.wake.xy)*f.wake.z;
         if(f.wake.w>0&&trail.y>0&&trail.y<27){
             float d=abs(trail.x)-1.4-.26*trail.y;
             float foam=(1-smoothstep(.04,1.2+trail.y*.052,abs(d+ripple*.78)));
             foam+=.62*(1-smoothstep(.25,1.35,abs(abs(trail.x)-1.32)))*exp(-trail.y*.11);
+            float churn=noise(trail*float2(5.,2.)-time*2.7);
+            float turbulence=noise(trail*float2(1.7,.64)-time*1.35);
+            foam+=smoothstep(.41,.78,churn*.58+turbulence*.42)*(1.-smoothstep(.35,2.+trail.y*.18,abs(trail.x)));
             c=mix(c,float3(.79,.97,1),saturate(foam*(.38+ripple)*f.wake.w*(1-trail.y/27)));
         }
     }
@@ -369,6 +446,11 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         c=mix(float3(.17,.085,.12),float3(1.75,.18,.018),smoothstep(.0,.54,heat));
         c=mix(c,float3(2.,1.43,.32),smoothstep(.52,.98,heat));
     }
+    if(f.info.y==5||f.info.y==6||f.info.y==8||f.info.y==10){
+        bool portrait=in.k>=13&&in.k<=17;
+        float3 spillLight=missionLight(p,N,f.eye.xyz,V,dist,time,f.info.y,portrait?c:base);
+        c+=spillLight*(portrait?.21:in.layer==14?.44:1.);
+    }
     if(in.k==9)return float4(.009,.012,.021,.67*(1.-smoothstep(.38,1.,length(in.mirrorUV))));
     if(f.info.y==6&&in.k!=2&&in.k!=10){
         float2 delta=float2(abs(p.x)-5,p.z+7);
@@ -422,9 +504,19 @@ float3 pavementReflection(float2 uv,float2 px,depth2d<float> depth,texture2d<flo
     float3 n=cross(dx,dy);
     float3 ray=p-f.eye.xyz;
     if(z>.9978||n.y*n.y<.94*dot(n,n)||ray.y>-.45)return 0.;
+    bool sea=f.info.y==4||f.info.y==7;
+    if((sea||f.info.y>=5)&&abs(p.y-(sea?0.:f.info.y==5?6.:1.))>.09)return 0.;
     float wet=noise(p.xz*.54)+noise(p.xz*2.7)*.18;
+    if(f.info.y==5||f.info.y==10)wet=.92;
+    if(f.info.y==6)wet*=.7;
     float3 dir=normalize(ray*float3(1,-1,1));
-    dir.y+=(noise(p.xz*10.)-.5)*.032;
+    dir.y+=(noise(p.xz*10.)-.5)*(f.info.y==10?.006:.032);
+    if(sea){
+        float wave=noise(p.xz*float2(.7,1.9)+f.eye.w);
+        dir.xz+=(float2(wave,wet)-.5)*.11;
+        dir.y+=(wave-.5)*.13;
+        wet=.72;
+    }
     float2 hit=uv;
     float last=.18;
     for(int i=1;i<=16;i++){
@@ -437,6 +529,16 @@ float3 pavementReflection(float2 uv,float2 px,depth2d<float> depth,texture2d<flo
         float delta=(clip.z/clip.w-sceneZ)*clip.w*clip.w/.115;
         if(delta>0.){
             if(delta>1.3*(t-last)+.42)break;
+            if(f.info.y==10||f.info.y==5){
+                float lo=last,hi=t;
+                for(int j=0;j<4;j++){
+                    float mid=(lo+hi)*.5;
+                    float4 pos=f.vp*float4(p+dir*mid,1.);
+                    float2 at=pos.xy/pos.w*float2(.5,-.5)+.5;
+                    if(pos.z/pos.w>depth.sample(nearest,at)){hi=mid;hit=at;}
+                    else lo=mid;
+                }
+            }
             float margin=min(min(hit.x,1.-hit.x),min(hit.y,1.-hit.y));
             float fade=smoothstep(.0,.09,margin)*(1.-smoothstep(14.,31.,t));
             float2 smear=px*float2(.8,2.4)*min(t*.4,3.);
@@ -485,7 +587,8 @@ fragment float4 post(Screen in[[stage_in]],texture2d<float> image[[texture(0)]],
         glow+=weight*blur.sample(linearSampler,uv+offset*px*6.).rgb;
         glow+=.38*weight*blur.sample(linearSampler,uv+offset*px*17.).rgb;
     }
-    if((f.info.y==2&&uv.y>.32)||(f.info.y<0&&uv.y>.5)){
+    bool missionFloor=(f.info.y>=4&&f.info.y<=8)||f.info.y==10;
+    if((f.info.y==2&&uv.y>.32)||(f.info.y<0&&uv.y>.5)||missionFloor){
         float3 bounce=pavementReflection(uv,px,z,image,f);
         c+=bounce*(f.info.y<0?.58:1.);
     }

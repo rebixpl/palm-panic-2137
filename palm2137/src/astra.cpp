@@ -209,6 +209,45 @@ void Mesh::district(int map){
         box(V{0,.85,-110},V{720,2.1,445},0x577060);
         box(V{0,1.94,-112},V{58,.12,410},0x3e4253);
         box(V{-81,1.94,-45},V{108,.115,230},0x8c8f99);
+        // Breakwater and moorings along the airport channel.
+        for(int side:{-1,1}){
+            float x=side*359.f;
+            box(V{x,1.16,-110},V{3,2.1,445},0xb4a28d);
+            for(int j=0;j<22;j++){
+                float z=97-j*20.f;
+                pole(V{x,2.2,z},V{x,5.4,z},.12,navy);
+                box(V{x,5.44,z},V{.51,.27,.51},ivory,2);
+                if(j%4==0){
+                    box(V{x+side*11,1,z},V{24,.81,4},0x945d3d);
+                    for(float k:{-1.f,1.f})for(float a:{8.f,16.f,22.f})
+                        pole(V{x+side*a,0,z+k*1.9f},V{x+side*a,2,z+k*1.9f},.23,navy);
+                }
+            }
+        }
+        // Mobile stairs and baggage train on the service side of the apron.
+        for(int j=0;j<4;j++){
+            V trolley={-21,2.52f,-16-j*3.1f};
+            box(trolley,V{1.72,.23,2.65},navy);
+            for(float d:{-1.f,1.f}){
+                for(float end:{-1.f,1.f}){
+                    V wheel=trolley+V{d*.78f,-.2,end*.9f};
+                    pole(wheel,wheel+V{d*.18f,0,0},.305,0x151721,0,12);
+                    box(trolley+V{d*.8f,.74f,end*1.29f},V{.07,1.44,.07},0xa8b5bd,3);
+                }
+                for(int l=-1;l<=1;l++)box(trolley+V{d*.39f,.46,l*.79f},V{.72,.66,.72},(j+l)%2?0x4d6378:0xb76e38);
+            }
+            box(trolley+up*1.48f,V{1.76,.11,2.67},ivory);
+            box(trolley+V{0,0,1.54},V{.17,.12,.65},0x9ca6a8,3);
+        }
+        for(int j=0;j<8;j++){
+            V p={-6.2f-j*.34f,2.12f+j*.225f,-19.5};
+            box(p,V{.36,.21,1.72},0x788897);
+            box(p+V{-.156,.106,0},V{.058,.025,1.72},amber);
+            for(float d:{-.82f,.82f}){
+                pole(p+V{0,0,d},p+V{0,1,d},.028,navy);
+                pole(p+V{0,1,d},p+V{-.34,1.225,d},.042,amber);
+            }
+        }
         // Apron expansion joints, lead-in lines, parking stops and inset guide lights.
         for(int i=-17;i<=8;i++){
             float z=i*12.f;
@@ -318,6 +357,27 @@ void Mesh::district(int map){
             box(V{d*9.6f,3.7,i*2.f},V{1.25,5.4,1.8},0x1e2c4b);
             box(V{d*8.94f,3.7,i*2.f},V{.08,5.29,.041},rose,2);
         }
+        for(float d:{-1.f,1.f}){
+            for(int j=0;j<3;j++){
+                float x=d*(3.25f+j*.35f);
+                pole(V{x,6.42,-7},V{x,6.42,11},.112,0x627085,3);
+                for(int k=-3;k<=5;k++)pole(V{x,6.42,k*2.f},V{x,6.42,k*2.f+.14f},.142,navy);
+            }
+            for(int j=-2;j<5;j++){
+                float z=j*2.f;
+                for(int k=0;k<8;k++)box(V{d*8.94f,1.47f+k*.64f,z+.37f},V{.085,.08,1.03},0x43556c);
+                box(V{d*8.83f,1.19,z},V{.12,.11,1.93},cyan,2);
+                box(V{d*8.83f,6.24,z},V{.12,.09,1.93},ivory,2);
+            }
+            V monitor={d*1.35f,2.42,-3.55};
+            box(monitor-up*.32f,V{.09,.54,.11},0x738a98,3);
+            box(monitor,V{1.05,.64,.08},navy);
+            box(monitor+V{0,0,.045},V{.96,.55,.013},0x081828);
+            for(int k=0;k<14;k++){
+                float h=.09f+.29f*abs(sinf(k*2.8f+d));
+                box(monitor+V{-.42f+k*.064f,-.21f+h*.5f,.055},V{.034,h,.01},k%4?cyan:rose,2);
+            }
+        }
         box(V{0,1.48,-3.6},V{3.8,.96,1.08},0x182338);
         box(V{0,1.89,-3.04},V{3.73,.038,.06},cyan,2);
         for(int j=0;j<5;j++)box(V{.19f*j-.4f,1.98,-3.28},V{.16,.045,.24},j%2?rose:cyan,2);
@@ -342,6 +402,33 @@ void Mesh::district(int map){
         for(int i=-3;i<=3;i++)box(V{i*1.34f,4,-8.7},V{.49,8,.6},0xf7cd6a);
         for(int k=0;k<5;k++)box(V{0,8.35f+k,-11},V{10.f-2*k,1,5},k%2?0xffba24:0xe68925);
         box(V{0,3,-8.3},V{2.4,4,.28},0x95562e);
+        for(float d:{-1.f,1.f}){
+            for(int j=0;j<5;j++)box(V{d*(.13f+j*.24f),3,-8.14},V{.21,3.98,.08},j%2?0x874329:0xab6032);
+            for(float y:{1.44f,2.86f,4.52f}){
+                box(V{d*.62f,y,-8.04},V{1.14,.097,.14},0x553229);
+                box(V{d*.24f,y,-7.95},V{.115,.115,.07},amber,3);
+            }
+            for(float x:{2.66f,5.94f}){
+                V arch={d*x,3.39,-7.96};
+                box(arch,V{1.62,4.78,.42},0xebb653);
+                box(arch,V{1.29,4.49,.48},0x462e52);
+                for(int j=-2;j<=2;j++)for(int k=-4;k<=4;k++){
+                    bool cross=j==0||k==2;
+                    box(arch+V{j*.241f,k*.478f,.25},V{.202,.434,.041},cross?0xffcd48:(j+k)%2?0x13769a:0x9f3157,cross?2:0);
+                }
+                for(int k=0;k<3;k++)box(arch+up*(2.42f+.24f*k),V{1.4f-.39f*k,.25,.5},amber);
+            }
+            for(int j=0;j<4;j++){
+                V bed={d*8.83f,1.13,-5.f+4*j};
+                box(bed,V{.84,.26,3.36},0x95562e);
+                for(int k=-3;k<=3;k++){
+                    V bud=bed+V{.18f*cosf(k*3),.47f+.12f*sinf(j+k),k*.43f};
+                    box(bud-up*.18f,V{.085,.45,.085},0x306842);
+                    box(bud,V{.24,.22,.24},k%2?0xffaa18:ivory);
+                }
+            }
+        }
+        for(int j=0;j<4;j++)box(V{0,5.16f+.28f*j,-8.16},V{2.91f-.62f*j,.31,.48},j%2?ivory:amber);
         for(int i=0;i<13;i++)box(V{float(i*5-30),float(15+i%3),-32},V{4,1.8,3},ivory);
     }
 }
@@ -386,9 +473,15 @@ void Scene::chapter(const Game& g){
             eye=origin+V{-.77f-.085f*t,1.52f,-2.14f};
             aim=origin+V{-1.18,1.31,0};lens=48;return;
         }
+        for(float d:{-1.f,1.f})for(int j=0;j<6;j++)
+            put(Marlin,V{d*374,.19f+.13f*sinf(t+j),91-80.f*j},PiF*.5f,1.25f);
         put(Control,V{-78,2,-86},0,1.5);
         for(int i=0;i<5;i++)put(Hangar,V{90,2,-i*57.f},-PiF/2,1.4);
-        for(int i=0;i<3;i++)put(Jetliner,V{-62,5,-18-i*51.f},PiF*.5f);
+        for(int i=0;i<3;i++){
+            V stand={-62,5.62f,-18-i*51.f};
+            put(Jumbo,stand,PiF*.5f,.7f);
+            put(Gear,stand,PiF*.5f,.7f);
+        }
         for(int j=0;j<16;j++){
             float side=j%2?1.f:-1.f;
             float z=-337-wrap(j*103.f+side*g.t*21,826);
@@ -470,6 +563,10 @@ void Scene::chapter(const Game& g){
         if(g.phase)return;
     }else if(g.map==10){
         put(Sam,V{0,1,-4.24});
+        if(g.phase==2)for(int j=0;j<36;j++){
+            float a=t*1.75f+j*2.4f,r=1.95f+.24f*sinf(3*t+j);
+            block(V{6+r*cosf(a),3+r*sinf(a),-4.9f+.87f*cosf(a*3)},V{.059,.083,.15},j%4?cyan:rose,a);
+        }
         if(g.phase==2)for(int j=0;j<8;j++)ring(V{6,3,-4-j*.22f},1.6f+.24f*sinf(4*t+j*.5f));
         if(g.phase==1){eye=V{.2f*sin(t),2.67,-2.4};aim=V{0,2.4,-4.24};lens=47;return;}
 
@@ -491,6 +588,10 @@ void Scene::chapter(const Game& g){
                 V p={.75f+j*1.47f,1.66,-3.72};
                 block(p,V{1.36,1.29,1.32},0x633f3a);
                 block(p+V{0,0,.68},V{1.08,.72,.07},0x211323);
+                block(p+V{0,.445,.69},V{1.27,.23,.09},0xb78855);
+                for(float d:{-.48f,.48f})block(p+V{d,.445,.75},V{.118,.119,.078},ivory);
+                block(p+V{0,.44,.75},V{.33,.092,.057},0xffbd36);
+                block(p+V{0,.188,.77},V{.88,.059,.14},0xdfbd8b);
                 block(p+V{0,-.19,.73},V{.76,.19f+.12f*sinf(t*8+j),.05},0xff6824);
             }
             for(int j=0;j<g.stock;j++){

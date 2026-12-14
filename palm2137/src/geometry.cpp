@@ -77,7 +77,27 @@ void Mesh::scenery(const Game& g,int map){
     quad(V{-1300,0,-1300},V{-1300,0,1300},V{1300,0,1300},V{1300,0,-1300},0x165876,6);
     if(map>=9){district(map);return;}
     if(map>=5&&map!=7){
-        if(map==5)return;
+        if(map==5){
+            V stage={-311,6,194};
+            for(float y:{6.75f,7.23f})pole(stage+V{-10,y,-8.7},stage+V{10,y,-8.7},.075,navy);
+            for(int j=-10;j<10;j++)
+                pole(stage+V{float(j),j%2?6.75f:7.23f,-8.7},stage+V{j+1.f,j%2?7.23f:6.75f,-8.7},.043,0x8995ac,3);
+            for(float d:{-1.f,1.f}){
+                pole(stage+V{10*d,0,-8.7},stage+V{10*d,7.25,-8.7},.12,navy);
+                for(float x:{3.f,7.f}){
+                    V p=stage+V{d*x,6.4,-8.7};
+                    box(p+up*.21f,V{.62,.49,.59},navy);
+                    box(p,V{.51,.18,.55},(d<0)==(x==7)?ice:pink,2);
+                }
+                for(int j=-4;j<=4;j++){
+                    V p=stage+V{d*11.62f,.05,j*2.f};
+                    box(p,V{.17,.08,1.84},j%2?pink:ice,2);
+                    for(int k=0;k<6;k++)
+                        box(p+V{d*.35f,.2f+k*.32f,0},V{.11,.15,1.65f-.22f*k},k%2?navy:0x394776);
+                }
+            }
+            return;
+        }
         box(V{0,.65,0},V{28,.7,24},map==8?0x344362:0x493847,8);
         if(map==6){
             box(V{0,.32,0},V{85,.79,78},0x141221);
@@ -105,6 +125,26 @@ void Mesh::scenery(const Game& g,int map){
                 box(V{d,2.1f,float(j)},V{.46,2.2,.96},0x513854);
                 pole(V{d,3,float(j)},V{d,5,float(j)},.051,navy);
             }
+            for(float d:{-1.f,1.f}){
+                for(float x:{3.5f,8.f}){
+                    for(float side:{-1.f,1.f}){
+                        V foot={d*x+side*1.94f,1,-9.17};
+                        pole(foot,foot+up*2,.22,0x9d7157);
+                        box(foot+up*.21f,V{.7,.42,.71},0x73524a);
+                    }
+                    for(int j=-4;j<=4;j++){
+                        float offset=j*.39f;
+                        V base={d*x+offset,1,-9.31};
+                        pole(base,base+up*(2+sqrtf(3.76f-offset*offset)),.048,navy);
+                    }
+                    box(V{d*x,1.06,-9},V{3.8,.1,.22},0xff842d,2);
+                }
+                for(int j=0;j<4;j++){
+                    V sconce={d*11.73f,3.8f,-7+4.f*j};
+                    for(float y:{-.47f,.47f})box(sconce+up*y,V{.45,.13,.46},0x95623c);
+                    for(float z:{-.17f,.17f})pole(sconce+V{-.17,-.46,z},sconce+V{-.17,.46,z},.026,navy);
+                }
+            }
             for(int i=-4;i<=4;i++)box(V{i*.25f,3.2,-9.41},V{.14,4.4,.15},navy);
         }else{
             for(int i=0;i<80;i++){
@@ -118,10 +158,43 @@ void Mesh::scenery(const Game& g,int map){
                 pole(V{i*10.f,6,-43},V{i*10.f,9,-43},.11,navy);
                 box(V{i*10.f,9,-43},V{.46,.22,.46},gold,2);
             }
-            for(float x:{-12.f,12.f})for(int j=-9;j<11;j+=6)palm(V{x,1,float(j)},7,j);
+            for(float d:{-1.f,1.f}){
+                for(int j=-9;j<11;j+=6)palm(V{d*13.4f,1,float(j)},7,j);
+                for(int j=-6;j<=6;j+=6){
+                    V lamp={d*11.73f,5.7f,float(j)};
+                    pole(lamp+V{d*1.1f,-4.7,0},lamp+V{d*1.1f,0,0},.081,navy);
+                    pole(lamp,lamp+V{d*1.1f,0,0},.071,navy);
+                    box(lamp,V{1.08,.22,.59},navy);
+                    box(lamp-up*.12f,V{.91,.067,.48},d<0?ice:gold,2);
+                }
+                for(int j=-11;j<=11;j++){
+                    V p={d*11.38f,1.016f,float(j)};
+                    box(p,V{.16,.024,.82},0xffb534);
+                    box(p+V{d*.99f,0,0},V{.52,.025,.75},j%2?0x171b28:0xd9a03b);
+                    if(j%3==0)pole(p+V{d*2.4f,0,0},p+V{d*2.4f,.91,0},.122,0x677284);
+                }
+                for(int j=0;j<3;j++){
+                    V p={d*(17+3.1f*j),1.35,-14.f-4*j};
+                    box(p-up*.93f,V{7,1,16},0x433d48);
+                    for(int k=0;k<=j;k++){
+                        V q=p+up*(.96f+k*2.52f);
+                        int c=(j+k)%2?0xbc4836:0x27758a;
+                        box(q,V{2.8,2.46,7},c);
+                        for(int l=-10;l<=10;l++)box(q+V{-d*1.41f,0,l*.32f},V{.12,2.32,.097},c);
+                        for(float side:{-1.f,1.f})box(q+V{side*.63f,0,3.54},V{.058,2.41,.05},0xa2b4ba,3);
+                    }
+                }
+            }
         }
         for(auto p:Game::crates){
             box(p+up*1.76f,V{2.8,1.52,1.36},map==6?0x82412e:0x945d3d);
+            for(float side:{-1.f,1.f}){
+                for(int j=-2;j<=2;j++)box(p+V{0,1.76f+.24f*j,.685f*side},V{2.52,.022,.02},0x461e19);
+                for(float x:{-1.f,1.f}){
+                    pole(p+V{x*1.08f,1.22f,side*.702f},p+V{-x*1.08f,2.32f,side*.702f},.057,0xb98953,0,5);
+                    for(float y:{1.15f,2.39f})box(p+V{x*1.24f,y,side*.74f},V{.1,.09,.04},0xaebbca,3);
+                }
+            }
             for(float x:{-1.24f,1.24f})box(p+V{x,1.76,0},V{.18,1.59,1.42},navy);
             for(float y:{1.15f,2.39f})box(p+up*y,V{2.85,.13,1.45},0xb48852);
         }
