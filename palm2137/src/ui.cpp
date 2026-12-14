@@ -232,7 +232,7 @@ void UI::draw(const Game& g,int width,int height){
             panel(172,51,1,53,white,.22);
             text(199,49,15,sea,"OKRĄŻENIE");bold(202,71,29,cream,to_string(g.lap())+" / "+to_string(g.laps));
         }
-        float clockX=g.chase()?48.f:559.f,clockY=g.chase()?264.f:27.f;
+        float clockX=g.chase()?48.f:g.inside()?511.f:559.f,clockY=g.chase()?264.f:27.f;
         card(clockX,clockY,322,67,ink,.84);center(clockX+161,clockY+10,35,cream,timer(g.time),235);
         float fraction=clamp(g.s/(g.laps*g.road.length),0.f,1.f);
         panel(clockX+18,clockY+57,286,3,slate);panel(clockX+18,clockY+57,286*fraction,3,sea);
@@ -280,7 +280,7 @@ void UI::draw(const Game& g,int width,int height){
             for(int i=0;i<3;i++)panel(572+i*102,92,92,11,g.lane==(i-1)*5?red:sea);
         }else if(g.toast){
             if(g.job==0){panel(37,218,318,43,ink,.94);center(196,228,19,lemon,g.notice,292);}
-            else {float y=g.chase()?35:123;panel(491,y,448,48,ink,.9,10);center(720,y+8,25,lemon,g.notice,420);}
+            else {float y=g.chase()?35:g.inside()?163:123;panel(491,y,448,48,ink,.9,10);center(720,y+8,25,lemon,g.notice,420);}
         }
         if(g.inside()){
             panel(1201,679,200,83,ink,.91);
@@ -377,7 +377,7 @@ void UI::draw(const Game& g,int width,int height){
     if(g.mode==Garage||g.mode==Paused||g.page!=Home)shiftY=-extraY;
     if(g.stats){
         char b[100];snprintf(b,sizeof b,"%.0f FPS     %.1f ms     %s",g.fps,g.ms,g.sync?"SYNCH.":"BEZ LIMITU");
-        float y=g.walking()&&g.mode==Race&&!g.intro()?130.f:33.f;
+        float y=g.inside()?172.f:g.walking()&&g.mode==Race&&!g.intro()?130.f:33.f;
         card(1112,y,285,34,ink,.86,8);text(1124,y+7,17,sea,b,260);
     }
     if(g.mute)text(1130,10,14,cream,"WYCISZONO");

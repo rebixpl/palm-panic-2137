@@ -123,7 +123,13 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     float dist=length(f.eye.xyz-p),night=float(f.info.y==2||(f.info.y>=5&&f.info.y<=8)||f.info.y==10),time=f.eye.w;
     float3 base=in.color;
     float rough=.82;
-    if(in.k==0||in.k==1||in.k==3||in.k==4||in.k==5||in.k==7||in.k==8){
+    if(in.layer==6&&in.k==0){
+        // Fine satin dashboard plastic. Fade the grain below pixel scale.
+        float2 grain=in.st*180.;
+        float detail=1.-smoothstep(.35,1.1,length(fwidth(grain)));
+        base*=1.+.065*(noise(grain)-.5)*detail;
+        rough=.74;
+    }else if(in.k==0||in.k==1||in.k==3||in.k==4||in.k==5||in.k==7||in.k==8){
         constexpr sampler tile(filter::linear,mip_filter::linear,address::mirrored_repeat,max_anisotropy(4));
         uint layer=in.layer;
         float3 axis=in.tangent-N*dot(in.tangent,N);
@@ -169,6 +175,7 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     ambient+=specLight*edgeLight*.26*light;
     c=base*(ambient+specLight*(1.04*lambert));
     c+=specLight*light*(1.-rough)*.31*powr(saturate(dot(ref,L)),mix(115.,7.,rough));
+    if(in.layer==14&&in.k==0)c+=base*float3(.28,.22,.17)*(1.-smoothstep(.65,1.3,dist));
     if(f.info.y==5&&in.k==0){
         float key=saturate(dot(N,normalize(float3(-.5,.65,.76))));
         c+=base*(.15+.45*key)*float3(1,.86,.72);

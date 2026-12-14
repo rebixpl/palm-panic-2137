@@ -184,9 +184,11 @@ static int play(Renderer& renderer,Sound& sound){
             }else if(g.onFoot()&&e.window==window&&e.type==NSEventTypeScrollWheel){
                 float scale=e.hasPreciseScrollingDeltas?.006f:.10f;
                 g.lookFoot(-e.scrollingDeltaX*scale,-e.scrollingDeltaY*scale);
-            }else if(e.type==NSEventTypeLeftMouseDown&&(g.mode==Garage||g.mode==Paused)){
+            }else if(e.type==NSEventTypeLeftMouseDown&&e.window==window&&(g.mode==Garage||g.mode==Paused)){
                 NSPoint p=[view convertPoint:e.locationInWindow fromView:nil];NSSize b=view.bounds.size;
-                if(b.width>0&&b.height>0)MenuLayout(b.width,b.height).click(g,p.x,b.height-p.y);
+                // Leave the title bar and its traffic lights to AppKit.
+                if(!NSPointInRect(p,view.bounds)){[NSApp sendEvent:e];continue;}
+                MenuLayout(b.width,b.height).click(g,p.x,b.height-p.y);
             }else [NSApp sendEvent:e];
         }
         if(g.full){[window toggleFullScreen:nil];g.full=false;}
