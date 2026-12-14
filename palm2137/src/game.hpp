@@ -127,6 +127,29 @@ struct Game : Settings {
     bool walking()const{return map==5||map==6||map==8;}
     bool intro()const{return map==5&&sceneTime<10;}
     float sceneTime=0,walkAngle=0,stride=0,spray=0,hidden=0;
+    float viewHeading=0,viewTilt=0,gait=0;
+    bool onFoot()const{return mode==Race&&(walking()||(map==9&&phase==0)||(map==10&&phase!=1)||(map==11&&phase!=2));}
+    V forwardFoot()const{return V{sinf(viewHeading),0,-cosf(viewHeading)};}
+    V rightFoot()const{return cross3(forwardFoot(),up);}
+    void lookFoot(float dx,float dy){
+        viewHeading=remainderf(viewHeading+dx,2*PiF);
+        viewTilt=clamp(viewTilt+dy,-.19f,.60f);
+    }
+    V walkInput(float dt){
+        lookFoot((held[37]-held[38])*dt*2.35f,0.f);
+        return rightFoot()*float((held[2]||held[124])-(held[0]||held[123]))+
+               forwardFoot()*float((held[13]||held[126])-(held[1]||held[125]));
+    }
+    void animateFoot(V previous,float dt){
+        V d=foot-previous;
+        float distance=simd_length(d);
+        gait=approach(gait,distance>.0001f?1.f:0.f,dt*9);
+        if(distance>.0001f){
+            float delta=remainderf(atan2f(d.x,d.z)-walkAngle,2*PiF);
+            walkAngle+=clamp(delta,-dt*15,dt*15);
+            stride+=distance*(held[49]?1.95f:2.55f);
+        }
+    }
     V foot={},guest={},safeSpot={};
     struct AgentState {
         V pos={};

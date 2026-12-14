@@ -65,12 +65,24 @@ static void flightTest(Renderer& r){
         for(int i=0;i<800&&g.map==map;i++){
             V d=g.chapterGoal()-g.foot;
             if(simd_length(d)<.91f)break;
-            move(d);g.tick(dt);
+            move(V{dot3(d,g.rightFoot()),0,-dot3(d,g.forwardFoot())});g.tick(dt);
         }
         move(V{});
         assert(g.map!=map||simd_distance(g.foot,g.chapterGoal())<1);
     };
-    r.capture(g,"apron");walkToGoal();g.key(14);assert(g.phase==3);r.capture(g,"seats");g.key(36);assert(g.phase==1);
+    r.capture(g,"apron");
+    {
+        V start=g.foot;
+        g.lookFoot(PiF/2,0);
+        g.held[13]=true;
+        for(int i=0;i<24;i++)g.tick(dt);
+        assert(dot3(g.foot-start,g.forwardFoot())>.98f);
+        g.held[13]=false;g.held[2]=true;start=g.foot;
+        for(int i=0;i<24;i++)g.tick(dt);
+        assert(dot3(g.foot-start,g.rightFoot())>.98f);
+        g.held[2]=false;g.chapter(9);
+    }
+    walkToGoal();g.key(14);assert(g.phase==3);r.capture(g,"seats");g.key(36);assert(g.phase==1);
     for(int i=0;i<1300;i++)g.tick(dt);
     assert(g.progress==0&&g.s<150); // missed the first ring, runway reset
     bool outside=false,cabin=false;

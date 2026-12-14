@@ -4,7 +4,9 @@
 void Game::chapter(int id){
     map=id;mode=Race;phase=progress=0;
     s=v=x=air=pitch=input=sceneTime=toast=radio=count=0;
-    talk=-1;stride=0;walkAngle=PiF;foot=id==9?V{-13,0,-8}:V{0,0,7};
+    viewHeading=id==9?atan2f(9.2f,4.f):0;
+    viewTilt=gait=0;
+    talk=-1;stride=0;walkAngle=PiF-viewHeading;foot=id==9?V{-13,0,-8}:V{0,0,7};
     ovens=1;stock=coins=0;bake=0;
     sound(99);sound(id==9?Click:Reactor);
 }
@@ -76,15 +78,16 @@ void Game::chapterTick(float dt){
         }
         return;
     }
-    V move={dx,0,dz};
+    V previous=foot,move=walkInput(dt);
     if(dx||dz){
-        walkAngle=atan2f(dx,dz);
+
         float step=dt*(held[49]?8:5);
-        foot+=norm(move)*step;stride+=step*2.7f;
+        foot+=norm(move)*step;
         foot.x=clamp(foot.x,map==9?-16.f:-8.f,map==9?-3.3f:8.f);
         foot.z=clamp(foot.z,map==9?-17.f:map==10?-5.f:-6.f,9.f);
         if(map==10&&abs(foot.x)<2.1f)foot.z=max(foot.z,-2.52f);
     }
+    animateFoot(previous,dt);
     if(map==10&&phase==2&&simd_distance(foot,chapterGoal())<1.6f)chapter(11);
 }
 
@@ -104,7 +107,7 @@ void UI::chapter(const Game& g){
         bold(85,351,22,white,"ENTER    GARAŻ");return;
     }
     string goal=flight?"E    Ukradnij samolot przy drzwiach":lab?"E    Podłącz się do superkomputera":"E    Zdejmij pieczęć   "+to_string(g.progress)+" / 3";
-    string controls="WASD    Ruch     /     SPACJA    Bieg";
+    string controls="WASD  Ruch   Spacja  Bieg   Mysz / J L  Kamera";
     if(flight&&g.phase==3){
         panel(0,0,1440,83,ink);panel(0,766,1440,55,ink);
         bold(60,29,21,mint,"VICE AIR    /    RZĄD 9    /    ENTER POMIŃ");
@@ -344,8 +347,6 @@ void Scene::chapter(const Game& g){
             list.push_back({Jumbo,flight});
             if(g.phase){
                 eye=pos+V{0,15,57};aim=pos+V{g.input*4,-3+g.pitch*3,-31};lens=62;
-            }else{
-                eye=player+V{-10,4.7f,2.9f};aim=player+V{3,2.1,-3};lens=66;
             }
         }
         if(g.phase)return;
@@ -353,7 +354,7 @@ void Scene::chapter(const Game& g){
         put(Sam,V{0,1,-4.24});
         if(g.phase==2)for(int j=0;j<8;j++)ring(V{6,3,-4-j*.22f},1.6f+.24f*sinf(4*t+j*.5f));
         if(g.phase==1){eye=V{.2f*sin(t),2.67,-2.4};aim=V{0,2.4,-4.24};lens=47;return;}
-        eye=player+V{-player.x*.54f,5.3,6.3};aim=player+V{0,.9,-3.5};lens=65;
+
     }else{
         put(Papa,V{0,1,-6.8},0,1.34);
         for(int i=g.progress;i<3;i++){
@@ -382,13 +383,22 @@ void Scene::chapter(const Game& g){
             eye=V{.4,4.35,2.2};aim=V{.35,2.16,-4.8};lens=54;
         }else if(g.phase==1&&simd_distance(g.foot,g.chapterGoal())<2){
             eye=V{.36,3.47,-4.83};aim=V{0,3,-6.8};lens=46;return;
-        }else{
-            eye=player+V{-player.x*.71f,9,10};aim=player+V{-player.x*.33f,.6,-3.6};lens=66;
         }
     }
+    if(!(g.map==11&&g.phase==2)){
+        float angle=(g.map==9?.27f:.43f)+g.viewTilt;
+        V back=-g.forwardFoot()*cosf(angle)+up*sinf(angle);
+        aim=player+up*1.32f;
+        float distance=g.map==9?5.7f:6.4f;
+        if(g.map==9&&back.x>0)distance=min(distance,(-3.05f-player.x)/back.x);
+        eye=aim+back*max(1.15f,distance);lens=64;
+    }
+    float swing=g.gait*sinf(g.stride);
+    player.y+=.045f*swing*swing;
+    list.push_back({Shade,mul(trans(player+up*(.018f-.045f*swing*swing)),scale(V{.44,.44,.24}))});
     M body=mul(trans(player),turn(g.map==11&&g.phase==2?0:g.walkAngle));
     list.push_back({Dancer,body});
-    for(float side:{-1.f,1.f})list.push_back({Stride,mul(body,mul(trans(V{side*.124f,.83,0}),turn(side*.48f*sinf(g.stride),V{1,0,0})))});
+    for(float side:{-1.f,1.f})list.push_back({Stride,mul(body,mul(trans(V{side*.124f,.83,0}),turn(side*.51f*swing,V{1,0,0})))});
     if(g.phase!=2||g.map==10){
         V goal=g.chapterGoal()+up*(g.map==9?2.12f:1.09f);
         for(int j=0;j<24;j++)block(goal+V{1.62f*cosf(j*tau/24),0,1.62f*sinf(j*tau/24)},V{.26,.077,.26},amber);

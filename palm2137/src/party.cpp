@@ -3,7 +3,7 @@
 void Game::enterScene(int id){
     map=id;mode=Race;count=0;sceneTime=hidden=stride=spray=0;
     phase=progress=collected=0;foot={0,0,8};guest={-2,0,-6};
-    walkAngle=PiF;s=x=v=air=pitch=input=yaw=cameraYaw=boost=toast=hit=0;
+    viewHeading=viewTilt=gait=0;walkAngle=PiF;s=x=v=air=pitch=input=yaw=cameraYaw=boost=toast=hit=0;
     radio=0;talk=-1;sound(99);
     refill=0;safeSpot=foot;agents={};
     for(int i=0;i<3;i++)agents[i].pos=V{float(i==0?-5:i==1?4:-7),0,4.f-i*4};
@@ -88,12 +88,9 @@ void Game::walk(float dt){
     if(map==5&&old<4.6f&&sceneTime>=4.6f)say(61,true);
     if(intro()||(map==8&&sceneTime<2.6f))return;
     time+=dt;hit=max(0.f,hit-dt);spray=max(0.f,spray-dt);
-    V move={float(held[2]||held[124])-float(held[0]||held[123]),0,
-            float(held[1]||held[125])-float(held[13]||held[126])};
+    V previous=foot,move=walkInput(dt);
     if(dot3(move,move)>0){
-        walkAngle=atan2f(move.x,move.z);
         move=norm(move)*dt*(held[49]?7.8f:5.2f);
-        stride+=simd_length(move)*2.1f;
         for(int a:{0,2}){
             V next=foot;next[a]+=move[a];
             bool blocked=false;
@@ -103,6 +100,7 @@ void Game::walk(float dt){
         }
         foot.x=clamp(foot.x,-11.f,11.f);foot.z=clamp(foot.z,map==8?-9.f:-7.f,9.f);
     }
+    animateFoot(previous,dt);
     if(map==5){
         refill=max(0.f,refill-dt);
         if(held[14]&&!refill){spray=.7f;refill=oilDelay;sound(Squirt);}
@@ -227,7 +225,7 @@ void Scene::party(const Game& g){
         }
         for(int k=0;k<14;k++)light(p+V{.94f*cosf(k*tau/14),.036f,.94f*sinf(k*tau/14)},V{.13,.02,.13},color);
     }
-    actor(Dancer,g.foot,g.walkAngle,g.stride,g.spray?.1f*sinf(t*12):0);
+    actor(Dancer,g.foot,g.walkAngle,asinf(g.gait*sinf(g.stride)),g.spray?.1f*sinf(t*12):0);
     if(club)put(Oil,g.foot+V{.32f*cosf(g.walkAngle),.99f,-.32f*sinf(g.walkAngle)},g.walkAngle,.44);
     if(!g.phase&&g.map!=8)for(int i=0;i<3;i++)if(!(g.collected&(1<<i))){
         V p=Game::spots[i]+up*(.44f+.13f*sinf(t*3+i));
@@ -248,8 +246,9 @@ void Scene::party(const Game& g){
         float a=k*tau/22;
         light(goal+V{1.36f*cosf(a),.055f,(hiding?.72f:1.36f)*sinf(a)},V{.23,.057,.23},0xffdc43);
     }
-    eye=origin+V{g.foot.x*.54f,12.7f,g.foot.z*.64f+12.9f};
-    aim=origin+V{g.foot.x*.54f,0,g.foot.z*.64f-.84f};lens=64;
+    float angle=.76f+g.viewTilt;
+    aim=origin+g.foot*.72f+g.forwardFoot()*1.35f;
+    eye=aim+(up*sinf(angle)-g.forwardFoot()*cosf(angle))*16.f;lens=64;
     if(g.map==8&&t<2.6f){
         eye=origin+V{2.8f-t*1.2f,2.13f,8.75f-t*1.32f};
         aim=origin+V{0,2.4,-5};lens=57;

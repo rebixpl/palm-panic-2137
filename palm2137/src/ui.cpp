@@ -172,7 +172,7 @@ void UI::draw(const Game& g,int width,int height){
                 panel(64,134,424*g.hidden/Game::hideTime,8,sea);
             }
             panel(1001,38,399,85,ink,.91);
-            text(1021,49,18,cream,"WASD    Ruch     /     SPACJA    Bieg");
+            text(1021,49,18,cream,"WASD   Spacja   Mysz / J L  Kamera");
             text(1021,81,18,lemon,g.map==5?(g.refill>0?"E    Olejek się uzupełnia":"E    Olejek / poślizg FBI"):g.map==6?"E    Weź akta":"Omijaj czerwone kręgi patrolu");
             if(g.map==5){
                 panel(1021,109,352,5,0x354865);

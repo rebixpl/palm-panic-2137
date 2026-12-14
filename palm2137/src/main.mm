@@ -172,6 +172,11 @@ static int play(Renderer& renderer,Sound& sound){
                     continue;
                 }
                 g.held[k]=true;g.key(k);
+            }else if(g.onFoot()&&e.window==window&&(e.type==NSEventTypeLeftMouseDragged||e.type==NSEventTypeRightMouseDragged)){
+                g.lookFoot(e.deltaX*.006f,e.deltaY*.005f);
+            }else if(g.onFoot()&&e.window==window&&e.type==NSEventTypeScrollWheel){
+                float scale=e.hasPreciseScrollingDeltas?.006f:.10f;
+                g.lookFoot(-e.scrollingDeltaX*scale,-e.scrollingDeltaY*scale);
             }else if(e.type==NSEventTypeLeftMouseDown&&(g.mode==Garage||g.mode==Paused)){
                 NSPoint p=[view convertPoint:e.locationInWindow fromView:nil];NSSize b=view.bounds.size;
                 float scale=min(b.width/1440.,b.height/810.);
