@@ -333,7 +333,7 @@ void Mesh::scenery(const Game& g,int map){
 
 Mesh prop(Model which,const string& assetRoot){
     if(which>=Hotel){
-        constexpr const char* names[]={"riviera","marlin","flamingo","control","hangar","cinema","spire","coconut","island","pontoon","dancer","host","agent","fox","mc","patrol","stride","oil","club","sam","papa","jumbo","flightdeck","cabin",
+        constexpr const char* names[]={"riviera","marlin","flamingo","control","hangar","cinema","spire","coconut","island","pontoon","dancer","host","agent","fox","mc","patrol","stride","oil","club","sam","papa","jumbo","flightdeck","cabin","undercarriage",
             "dash0","dash1","dash2","dash3","steer0","steer1","steer2","steer3"};
         static_assert(size(names)==Count-Hotel);
         auto path=assetRoot+"/"+names[which-Hotel]+".mesh";

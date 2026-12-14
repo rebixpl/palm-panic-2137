@@ -94,7 +94,7 @@ static void flightTest(Renderer& r){
         V gate=g.chapterGoal();
         move(V{gate.x-g.x,0,g.air-gate.y});
         g.tick(dt);
-        if(!outside&&g.s>431){r.capture(g,"flight");outside=true;}
+        if(!outside&&g.s>431){r.capture(g,"flight");g.held[11]=true;r.capture(g,"flyby");g.held[11]=false;outside=true;}
         if(!cabin&&g.s>700){g.key(8);r.capture(g,"deck");g.key(8);cabin=true;}
     }
     move(V{});assert(g.phase==2&&g.progress==4&&outside&&cabin);

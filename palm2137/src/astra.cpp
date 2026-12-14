@@ -124,13 +124,43 @@ void UI::chapter(const Game& g){
     }
     if(flight&&g.phase==1){
         V mark=g.chapterGoal();
-        goal="Portal    "+to_string(g.progress+1)+" / 4      "+to_string(int(-mark.z-g.s))+" m";
-        controls="A D   Skręt     W S   Wysokość     C   Kamera     Spacja   Gaz";
-        panel(46,512,263,128,ink,.94);
-        bold(64,528,24,white,to_string(int(g.v*3.6))+" km/h     "+to_string(int(g.air))+" m");
         float dx=mark.x-g.x,dy=mark.y-g.air;
-        text(64,569,20,mint,abs(dx)<6?"Kurs OK":string(dx>0?"W prawo   ":"W lewo   ")+to_string(int(abs(dx)))+" m");
-        text(64,599,20,gold,abs(dy)<6?"Pułap OK":string(dy>0?"W górę   ":"W dół   ")+to_string(int(abs(dy)))+" m");
+        float range=max(0.f,-mark.z-g.s);
+        float start=g.progress?-Game::rings[g.progress-1].z:0;
+        float part=clamp((g.s-start)/(-mark.z-start),0.f,1.f);
+        shiftY=-extraY;
+        gradient(-extraX,0,1440+extraX*2,155,ink,.65,0);
+        card(38,30,333,89,ink,.88);
+        text(59,43,15,mint,"VICE AIR    /    LOT 2137");
+        bold(58,68,25,white,"BRAMKA  0"+to_string(g.progress+1),174);
+        text(263,73,18,white,to_string(int(ceil(range)))+" m",82);
+        for(int i=0;i<4;i++){
+            panel(59+i*74,106,67,3,white,.19);
+            panel(59+i*74,106,67*(i<g.progress?1.f:i==g.progress?part:0.f),3,mint);
+        }
+        card(431,31,578,45,ink,.68);
+        center(720,44,15,white,"A D   SKRĘT     W S   PUŁAP     C   KAMERA     B   PRZELOT     SPACJA   GAZ",536);
+        shiftY=0;
+        for(int i=0;i<2;i++){
+            float x=i?1242:39;
+            card(x,343,159,115,ink,.81);
+            text(x+17,357,14,mint,i?"WYSOKOŚĆ":"PRĘDKOŚĆ");
+            bold(x+15,377,37,white,to_string(int(i?g.air:g.v*3.6)),78);
+            text(x+105,396,14,white,i?"m":"km/h");
+            for(int j=0;j<16;j++)panel(x+17+j*8,436,5,j%4?6:11,(i?g.air/128:g.v/76)>j/16.f?mint:0x47566a);
+        }
+        if(!g.held[11]){
+            // Screen-space flight director. The diamond is the desired correction.
+            V2 centre={720,378},target=centre+V2{clamp(dx*2.7f,-125.f,125.f),clamp(-dy*2.7f,-75.f,75.f)};
+            int cue=hypotf(dx,dy)<20?mint:gold;
+            for(float side:{-1.f,1.f}){
+                line(centre+V2{side*13,0},centre+V2{side*42,0},4,ink);
+                line(centre+V2{side*13,0},centre+V2{side*42,0},2,white);
+                for(float h:{-1.f,1.f})line(target+V2{side*10,0},target+V2{0,h*10},2.5,cue);
+            }
+            arc(centre,4,0,2*PiF,2,white);
+        }
+        return;
     }else if(flight&&g.phase==2)return;
     else if(lab&&g.phase==1){
         goal="Skopiuj GPT Astra 7";controls="Naciśnij cyfry w kolejności od lewej";
@@ -153,10 +183,10 @@ void UI::chapter(const Game& g){
         panel(66,557,340,7,0x39435f);panel(66,557,340*g.stock/12,7,mint);
         text(66,578,20,white,g.ovens<3?"Następny piec   "+to_string(g.ovens*4)+" monet":"Pełna moc produkcji");
     }
-    panel(42,36,534,107,ink,.94);panel(42,36,6,107,gold);
+    card(42,36,534,107,ink,.89,14);panel(66,75,484,1,white,.16);
     bold(66,49,20,mint,flight?"09   /   VICE CITY    +    LOT 2137":lab?"09   /   BAZA ALTMANA    - 37":"09   /   WADOWICE    +    2137");
     text(66,88,24,white,goal,485);
-    panel(602,39,488,52,ink,.92);text(618,53,18,white,controls,455);
+    card(602,39,488,52,ink,.79);text(618,53,18,white,controls,455);
     if(g.toast){panel(471,157,498,49,ink,.95);center(720,168,19,gold,g.notice,475);}
 }
 
@@ -167,6 +197,15 @@ constexpr float avenue=-420;
 void Mesh::district(int map){
     if(map==9){
         // Airport peninsula and separate waterfront blocks. The canal passes below the viaduct.
+        // Break up the view past the runway with the far shore and a coastal district.
+        for(int i=0;i<32;i++){
+            float x=i*36-560,z=274+48*sinf(i*.27f);
+            box(V{x,.32,z},V{37,1.3,133},0x577060);
+            box(V{x,.35,z-69},V{37,.69,9},0xffdb91);
+            tower(V{x,1,z-19},18+(i*29)%65,18+i%7,0x59768a,i);
+            if(i%3) tower(V{x+12,1,z+24},14+(i*17)%94,23,0xba998b,i+1);
+            palm(V{x,1,z-54},9,i);
+        }
         box(V{0,.85,-110},V{720,2.1,445},0x577060);
         box(V{0,1.94,-112},V{58,.12,410},0x3e4253);
         box(V{-81,1.94,-45},V{108,.115,230},0x8c8f99);
@@ -180,6 +219,14 @@ void Mesh::district(int map){
         for(float d:{-1.f,1.f}){
             box(V{-17+d*.16f,2.023f,-31},V{.105,.018,149},0xe7ae46);
             box(V{d*22.2f,2.023f,-112},V{.22,.018,390},ivory);
+        }
+        for(int j=0;j<21;j++){
+            float z=-298+j*18;
+            for(float side:{-1.f,1.f}){
+                box(V{side*31,2.1,z},V{.8,.4,.8},navy);
+                box(V{side*31,2.4,z},V{.38,.26,.38},cyan,2);
+                if(j%3==0)box(V{side*13,2.06,z},V{4,.04,.32},ivory);
+            }
         }
         for(int i=-31;i<8;i++){
             float z=i*10.f;
@@ -389,14 +436,35 @@ void Scene::chapter(const Game& g){
         }
         V pos={g.x,g.phase?g.air:7.15f,-g.s};
         M flight=mul(trans(pos),mul(turn(.19f*g.pitch,V{1,0,0}),turn(-g.input*.38f,V{0,0,1})));
-        if(g.phase&&g.cockpit){
+        if(g.phase&&g.cockpit&&!g.held[11]){
             M cab=mul(trans(point(flight,V{0,1,-22})),mul(turn(.11f*g.pitch,V{1,0,0}),turn(-.16f*g.input,V{0,0,1})));
             list.push_back({Deck,cab});
-            eye=point(cab,V{-.44,.22,0});aim=point(cab,V{-.44,.16,-1});lens=82;
+            // The flight director is mounted on the glareshield in cockpit space.
+            auto instrument=[&](V offset,V size,int color,float angle=0.f){
+                list.push_back({Shard,mul(cab,mul(trans(offset),mul(turn(angle,V{0,0,1}),scale(size)))),color});
+            };
+            instrument(V{-.44,-.389,-.72},V{.36,.129,.028},0x081824);
+            for(float side:{-1.f,1.f}){
+                instrument(V{-.44f+side*.079f,-.389f+g.pitch*.026f-side*g.input*.014f,-.702},V{.099,.005,.006},cyan,-g.input*.18f);
+                for(int j=0;j<7;j++){
+                    float value=side<0?g.v/76:g.air/128;
+                    instrument(V{-.44f+side*.155f,-.432f+j*.014f,-.701},V{.024,.008,.006},value>j/7.f?cyan:0x274152);
+                }
+            }
+            instrument(V{-.44,-.389,-.695},V{.049,.005,.005},amber);
+            eye=point(cab,V{-.44,.135,.105});aim=point(cab,V{-.44,.018,-1});lens=79;
         }else{
             list.push_back({Jumbo,flight});
+            float retract=smooth((g.air-8)/12);
+            if(retract<1){
+                auto gear=mul(trans(up*(retract*4.85f)),scale(V{1-.55f*retract,1,1}));
+                list.push_back({Gear,mul(flight,gear)});
+            }
             if(g.phase){
-                eye=pos+V{0,15,57};aim=pos+V{g.input*4,-3+g.pitch*3,-31};lens=62;
+                eye=pos+V{-g.input*5,19,57};aim=pos+V{g.input*4,-2+g.pitch*3,-25};lens=59;
+                if(g.held[11]){
+                    eye=pos+V{-42,17,-56};aim=pos+V{0,1,1};lens=46;
+                }
             }
         }
         if(g.phase)return;

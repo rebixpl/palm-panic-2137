@@ -20,6 +20,10 @@ vertex Out worldVert(uint i[[vertex_id]],device const Vertex *v[[buffer(0)]],con
     uint k=a.k&255u;
     if(k>=13&&k<=17)c=float3(float(a.col&65535u)/65535.,1.-float(a.col>>16)/65535.,float(a.k>>8)/255.);
     uint layer=obj.surface;
+    if(layer==18){
+        layer=12;
+        if(k==0)k=18;
+    }
     if(k==5||a.col==0x3e4253)layer=0;
     else if(k==1)layer=7;
     else if(k==3||a.col==0x49385b||a.col==0x5d4167)layer=12;
@@ -71,7 +75,7 @@ float3 sky(float3 d,constant Frame &f){
 float density(texture3d<float> volume,float3 p,float time){
     constexpr sampler repeat3(filter::linear,address::repeat);
     float h=(p.y-95.)/86.;
-    float3 q=(p+float3(2.2,0,.68)*time)*float3(.008,.015,.008)/64.;
+    float3 q=(p+float3(2.2,0,.68)*time)*float3(.011,.016,.011)/64.;
     float v=.58*volume.sample(repeat3,q,level(0)).r+
             .28*volume.sample(repeat3,q*2.35,level(0)).r+
             .14*volume.sample(repeat3,q*6.2,level(0)).r;
@@ -91,12 +95,12 @@ fragment float4 background(Screen in[[stage_in]],constant Frame&f[[buffer(1)]],t
     bool sunset=f.info.y<=0||f.info.y==9;
     float3 key=night?float3(.48,.57,.97):sunset?float3(1.47,.72,.44):float3(1.25,1.14,1.02);
     float3 fill=night?float3(.043,.061,.10):sunset?float3(.40,.23,.385):float3(.41,.57,.79);
-    float ds=86./(16.*d.y);
+    float ds=86./(20.*d.y);
     float3 p=f.eye.xyz+d*(max(0.,95.-f.eye.y)/d.y+ds*hash(floor(in.pos.xy)));
     float rim=powr(saturate(dot(d,f.sun.xyz)),12.);
     float trans=1.;
     float3 scatter=0;
-    for(int i=0;i<16&&trans>.035;i++,p+=ds*d){
+    for(int i=0;i<20&&trans>.035;i++,p+=ds*d){
         float rho=density(volume,p,f.eye.w);
         if(rho<.003)continue;
         float shade=exp(-1.6*density(volume,p+f.sun.xyz*29.,f.eye.w)-.8*density(volume,p+f.sun.xyz*66.,f.eye.w));
@@ -170,6 +174,18 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         c+=base*(.15+.45*key)*float3(1,.86,.72);
         c+=fres*base*float3(.12,.28,.45);
     }
+    if(in.k==18){
+        // Clear coat over painted aluminium, with subtle seams in model space.
+        float2 uv=in.st*float2(.45,.31);
+        float2 seam=abs(fract(uv+.5)-.5);
+        float2 fw=max(fwidth(uv),float2(.0001));
+        float score=max(0.,1.-min(seam.x/fw.x,seam.y/fw.y));
+        float highlight=powr(saturate(dot(ref,L)),106.)*light;
+        float3 ambientSky=sky(float3(ref.x,abs(ref.y),ref.z),f);
+        c*=1.-score*.105*(1.-smoothstep(24.,94.,dist));
+        c+=specLight*highlight*.94+ambientSky*(.046+.21*fres)*smoothstep(-.4,.4,ref.y);
+        c+=float3(.12,.19,.29)*fres;
+    }
     if(in.k==6){
         float2 q=p.xz;
         float2 slope=float2(0);
@@ -185,7 +201,7 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         float3 wn=normalize(float3(slope.x,1,slope.y));
         float3 ray=reflect(-V,wn);
         float fr=.035+.74*powr(1-saturate(dot(V,wn)),4.);
-        float shoal=smoothstep(495.,635.,abs(q.y-895.));
+        float shoal=f.info.y==9?.27+.29*noise(q*.016):smoothstep(495.,635.,abs(q.y-895.));
         float3 water=mix(float3(.012,.153,.245),float3(.025,.55,.49),shoal);
         water=mix(water,float3(.016,.047,.128),night);
         float glint=powr(saturate(dot(ray,L)),180.);
@@ -382,6 +398,17 @@ fragment float4 post(Screen in[[stage_in]],texture2d<float> image[[texture(0)]],
     if(f.info.y==2&&uv.y>.32)c+=pavementReflection(uv,px,z,image,f);
     c*=contact(z,uv,px);
     c+=glow*.039;
+    // Soft glare around the visible sun; sample scene brightness for occlusion.
+    if(f.info.y==0||f.info.y==9||f.info.y<0){
+        float4 sunClip=f.vp*float4(f.sun.xyz,0.);
+        if(sunClip.w>.01){
+            float2 sunUV=sunClip.xy/sunClip.w*float2(.5,-.5)+.5;
+            float2 offset=(uv-sunUV)*float2(f.info.x/f.info.w,1.);
+            float strength=smoothstep(.32,1.4,blur.sample(linearSampler,sunUV,level(0)).r);
+            strength*=1.-smoothstep(.42,.52,max(abs(sunUV.x-.5),abs(sunUV.y-.5)));
+            c+=strength*float3(1.,.51,.22)*(.22*exp(-dot(offset,offset)*14.)+.17*exp(-abs(offset.y)*165.-abs(offset.x)*4.));
+        }
+    }
     if(f.info.z>.001){
         for(int i=1;i<=5;i++)c=mix(c,image.sample(linearSampler,uv-d*(.009*i)).rgb,f.info.z*dot(d,d)*.33);
     }

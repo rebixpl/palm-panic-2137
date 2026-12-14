@@ -36,6 +36,28 @@ struct UI {
         V2 d=simd_normalize(b-a);V2 p=V2{-d.y,d.x}*w*.5f;
         quad(xy(a.x+p.x,a.y+p.y),xy(b.x+p.x,b.y+p.y),xy(b.x-p.x,b.y-p.y),xy(a.x-p.x,a.y-p.y),vec(rgb(c),1));
     }
+    void gradient(float x,float y,float w,float h,int color,float top,float bottom){
+        panel(x,y,w,h,color,top);
+        for(int i:{2,3,4})verts[verts.size()-6+i].color.w=bottom;
+    }
+    void arc(V2 p,float radius,float start,float sweep,float weight,int color){
+        int n=max(1,int(abs(sweep)*radius/4));
+        auto at=[&](float a){return p+V2{cosf(a),sinf(a)}*radius;};
+        if(abs(sweep)<.001f)return;
+        for(int i=0;i<n;i++)line(at(start+sweep*i/n),at(start+sweep*(i+1)/n),weight,color);
+    }
+    void card(float x,float y,float w,float h,int color,float alpha=.92f,float r=12){
+        panel(x+r,y,w-2*r,h,color,alpha);
+        for(float side:{-1.f,1.f}){
+            float cx=side<0?x+r:x+w-r;
+            panel(cx+(side<0?-r:0),y+r,r,h-2*r,color,alpha);
+            for(float end:{-1.f,1.f}){
+                float cy=end<0?y+r:y+h-r;
+                auto edge=[&](float a){return xy(cx+side*r*cosf(a),cy+end*r*sinf(a));};
+                for(int i=0;i<8;i++)quad(xy(cx,cy),edge(i*PiF/16),edge((i+1)*PiF/16),xy(cx,cy),vec(rgb(color),alpha));
+            }
+        }
+    }
     float label(float x,float y,float size,int color,string_view s,bool title=false,float maxw=1500,bool measure=false){
         float width=0;
         if(!measure&&maxw<1500){float w=label(x,y,size,color,s,title,1500,true);if(w>maxw)size*=maxw/w;}

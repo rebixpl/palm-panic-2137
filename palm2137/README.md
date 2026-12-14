@@ -32,7 +32,7 @@ W misjach pieszych WASD działa względem kamery. Przeciągnij myszą z wciśni�
 
 Z garażu wybierz **K → 09 → Enter → Enter** albo kontynuuj po misji 08. Ten fikcyjny rozdział ma 17 polskich kwestii z dubbingiem ElevenLabs i opcjonalnymi napisami. Po wygranej w cukierni zobaczysz finałowy kurs przez Vice City. Enter pomija rozmowę pasażerów lub finał. Modele samolotu, kokpitu, kabiny i dwóch głównych postaci można odtworzyć przez `make astra`.
 
-1. Podejdź do oznaczonego wejścia i naciśnij **E**. **Enter** pomija rozmowę pasażerów. Po rozbiegu steruj wysokością przez **W/S**, przesuwaj się na boki przez **A/D**. **C** zmienia kamerę, **spacja** przyspiesza. Przeleć przez cztery pierścienie. Po pudle powtarzasz tylko dany odcinek.
+1. Podejdź do oznaczonego wejścia i naciśnij **E**. **Enter** pomija rozmowę pasażerów. Po rozbiegu steruj wysokością przez **W/S**, przesuwaj się na boki przez **A/D**. **C** przełącza widok między kokpitem a kamerą za samolotem. Przytrzymaj **B**, żeby spojrzeć na samolot z przodu. **Spacja** przyspiesza. Kieruj się w stronę rombu na ekranie. Gdy odchylenie od osi bramki spadnie poniżej 20 m, romb zmieni kolor ze złotego na miętowy. Przeleć przez cztery pierścienie. Po pudle powtarzasz tylko dany odcinek.
 2. Podejdź do konsoli i naciśnij **E**. Odtwórz sekwencję klawiszami cyfr nad literami. Przejdź przez portal po prawej.
 3. W Wadowicach zdejmij trzy pieczęcie klawiszem **E**, podejdź do tronu i przyjmij tiarę. W cukierni **E** sprzedaje partię, **spacja** dokupuje piec. Do wygranej potrzeba trzech pieców i 21 monet. Stan firmy dotyczy bieżącej rozgrywki.
 

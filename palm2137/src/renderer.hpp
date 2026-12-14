@@ -123,7 +123,7 @@ struct Renderer {
             auto& m=mesh[d.model];
             if((pass==1&&d.model==Shade)||(pass==2&&!m.glass&&d.model!=Shade)||(pass==0&&(d.model==Shade||d.model==Shard)))continue;
             Instance obj={d.pose,vec(rgb(d.color),float(d.rim)),
-                d.model==Wheel?5u:d.model==Jumbo||d.model==Deck?12u:d.model>=Dash0?6u:
+                d.model==Wheel?5u:d.model==Jumbo?18u:d.model==Deck?12u:d.model>=Dash0?6u:
                 (d.model>=Dancer&&d.model<=Stride)||d.model==Cabin||d.model==Sam||d.model==Papa?9u:1u};
             [e setVertexBuffer:m.data offset:0 atIndex:0];[e setVertexBytes:&obj length:sizeof obj atIndex:2];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:pass==2&&d.model!=Shade?m.solid:0 vertexCount:pass==2&&d.model!=Shade?m.glass:m.solid];
