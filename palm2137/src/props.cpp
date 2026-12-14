@@ -33,7 +33,15 @@ Mesh extraProp(Model id){
         }
         for(int i=0;i<20;i++){
             V p={15*cosf(tau*i/20),15*sinf(tau*i/20),0};
-            m.pole(V{},p,.091,0xf1bd93);ellipsoid(m,p,V{1,1,1.55},i%2?gold:0xff376d,2,8);
+            V next={15*cosf(tau*(i+1)/20),15*sinf(tau*(i+1)/20),0};
+            for(float side:{-1.f,1.f}){
+                V off={0,0,side*.95f};
+                m.pole(off,p+off,.063,0xffcbac);
+                m.pole(off+p*.92f,next+off,.056,0xffdfaf,2);
+                m.pole(off+p*.18f,off+p*.84f,.043,i%2?cyan:0xff4379,2);
+                ellipsoid(m,p+off,V{.88,.88,.36},i%2?gold:0xff376d,2,10);
+            }
+            ellipsoid(m,p,V{1,1,1.22},0x192b44,3,12);
         }
         ellipsoid(m,V{},V{2.3,2.3,1.5},gold,2);
     }else if(id==Mech){

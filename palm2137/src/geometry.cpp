@@ -22,23 +22,23 @@ void Mesh::palm(V p,float h,float t){
         V a=p+(top-p)*f,b=p+(top-p)*(f+.125f);
         pole(a,b,h*(.021f-.008f*f),k%2?0x765844:0x896e53);
     }
-    for(int i=0;i<10;i++){
-        float a=t+2.4f*i; V d=V{cosf(a),0,sinf(a)}*(h*(.34f+.043f*(i%3)));
-        V side=cross3(d,up)*.162f;
-        V old=top;
-        for(int j=1;j<=6;j++){
-            float f=j/6.f;V next=top+d*f+up*h*(f*(.57f+.1f*(i%2))-.77f*f*f);
-            V wid=side*sinf(PiF*(f-.085f));
+    for(int i=0;i<15;i++){
+        float a=t+2.4f*i;
+        V d=V{cosf(a),0,sinf(a)}*(h*(.32f+.043f*(i%3)));
+        V side=cross3(d,up)*.148f;
+        auto spine=[&](float f){
+            return top+d*f+up*h*(f*(.36f+.084f*(i%5))-.59f*f*f);
+        };
+        for(int j=0;j<20;j++){
+            float f=j*.05f;
+            V root=spine(f),end=spine(f+.05f);
+            V width=side*(.13f+.9f*sinf(PiF*(f+.025f)));
             for(float q:{1.f,-1.f}){
-                V out=wid*q+d*.072f-up*h*(.027f+.028f*f);
-                int green=(i+j)%3?0x306842:0x63833b;
-                // Taper individual leaflets along each arching frond.
-                for(int l=0;l<3;l++){
-                    V a=old+(next-old)*(l/3.f),b=a+(next-old)*.37f;
-                    V tip=a+out*(.86f+.12f*sinf(i*6+j*3+l));
-                    quad(a,b,tip+d*.029f,tip,green);
-                }
-            }old=next;
+                float v=sinf(i*13+j*7+q);
+                V tip=root+(width*q+d*(.05f+.13f*f)-up*h*(.024f+.034f*f))*(.93f+.13f*v);
+                int green=i%5<2?0x306842:v>.45f?0x63833b:0x259c60;
+                quad(root,end,tip+d*.019f,tip,green);
+            }
         }
     }
 }
@@ -233,7 +233,12 @@ void Mesh::scenery(const Game& g,int map){
         auto band=[&](float l,float r,float y,int c,int k=0){
             quad(a.p+a.right*l+up*y,a.p+a.right*r+up*y,b.p+b.right*r+up*y,b.p+b.right*l+up*y,c,k);
         };
+        // Pack side and station above the asphalt material byte. Interpolating
+        // these across each quad keeps tyre wear and lamp pools on the bend.
         band(-w,w,0,map==3?0x645858:0x404052,5);
+        size_t first=data.size()-6;
+        for(unsigned corner:{0u,1u,3u,3u,2u,0u})
+            data[first++].kind|=((i+1)*2+corner)<<8;
         if(map==2||map==0){
             // A separate street below the closed circuit. Leave water under the marina.
             band(w,35,-1.7f,0x577060);
@@ -268,6 +273,10 @@ void Mesh::scenery(const Game& g,int map){
             if(i%16==0){
                 V f=p+a.right*(s*.15f);
                 pole(f,f+up*6,.085f,navy);
+                pole(f,f+up*1.22f,.154f,0x444859);
+                pole(f+up*4.85f,f+up*6-a.right*(s*1.32f),.044f,0x657283);
+                box(V{-s*1.4f,6,0},V{1.38,.16,.41},navy,0,a.pose(s*(w+.15f)));
+                box(V{-s*1.4f,5.9,0},V{1.24,.05,.33},map==2?0xb5eaff:0xffe6c6,2,a.pose(s*(w+.15f)));
                 pole(f+up*6,f+up*6-a.right*(s*1.96f),.084f,navy);
                 pole(f+up*5.91f-a.right*(s*.29f),f+up*5.91f-a.right*(s*1.96f),.071f,map==1?gold:0xffe6c6,2);
             }
@@ -276,6 +285,35 @@ void Mesh::scenery(const Game& g,int map){
                 box(V{},V{1.46,1.01,.102},navy,0,m);
                 for(float h:{-1.f,1.f})pole(point(m,V{-.32f*s,0,.079}),point(m,V{.29f*s,h*.38f,.079}),.074f,gold,2);
             }
+        }
+        if(map==0&&i%8==0){
+            // Festoon lights above the seaward sidewalk, outside both lanes.
+            V base=a.p+a.right*22.4f-up*1.52f;
+            V tip=base+up*5.7f;
+            auto& end=track.nodes[(i+8)%Track::N];
+            V other=end.p+end.right*22.4f+up*4.18f;
+            pole(base,tip,.078f,navy);
+            pole(base,base+up*.86f,.16f,0x557483);
+            V last=tip;
+            for(int j=1;j<=10;j++){
+                float u=j*.1f;
+                V v=tip+(other-tip)*u-up*(4.4f*u*(1-u));
+                pole(last,v,.024f,navy,0,4);
+                box(v-up*.105f,V{.14,.21,.14},j%3?0xffba57:0xff6381,2);
+                last=v;
+            }
+            if(i%32==0){
+                M m=a.pose(25,-1.52f);
+                box(V{0,.32,0},V{2.8,.64,3.8},0x9a6d55,0,m);
+                box(V{0,.61,0},V{2.87,.08,3.87},0xffb257,2,m);
+                palm(point(m,V{0,.62,0}),7.9f+1.52f*sinf(i),i*.62f);
+            }
+        }
+        if(map==1&&i%24==8){
+            float d=i%48==8?1.f:-1.f;
+            V p=a.p+a.right*(d*14.f);p.y=.94f;
+            palm(p,7.f+1.6f*sinf(i),i);
+            palm(p+a.dir*3.7f+a.right*(2*d),5.4f,i+2);
         }
         if(i%9==0)box(a.p-up*10,V{3,19.38f,3},0x5a566a);
         if(i<2&&!g.chase())for(int j=0;j<20;j++)band(w*(j/10.f-1),w*((j+1)/10.f-1),.061f,(j+i)%2?0x121726:0xfff8ea);

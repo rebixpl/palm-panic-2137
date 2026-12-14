@@ -30,7 +30,7 @@ Out worldVert(Vertex a){
     float3 c=float3((a.col>>16)&255,(a.col>>8)&255,a.col&255)/255.;
     if(a.k==1||a.k==10)c=paint.rgb;
     if(a.k==3&&paint.a>0)c=paint.a==1?float3(1,.64,.19):float3(.118,.14,.18);
-    Out o={mul(vp,w),w.xyz,mul(model,float4(a.n,0)).xyz,c,a.k};return o;
+    Out o={mul(vp,w),w.xyz,mul(model,float4(a.n,0)).xyz,c,a.k&255u};return o;
 }
 float hash(float2 p){float3 q=frac(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return frac((q.x+q.y)*q.z);}
 float valueNoise(float2 p){

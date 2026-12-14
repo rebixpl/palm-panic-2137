@@ -44,7 +44,9 @@ vertex Out worldVert(uint i[[vertex_id]],device const Vertex *v[[buffer(0)]],con
     float3 t=side?float3(0,0,1):float3(1,0,0);
     float3 b=top?float3(0,0,1):float3(0,1,0);
     float2 st=float2(dot(float3(a.p),t),dot(float3(a.p),b))/size[layer];
-    return {f.vp*w,w.xyz,(obj.model*float4(a.n,0)).xyz,c,k,k==9?float2(a.p.x/1.36,a.p.z/2.71):float2((.56-a.p.x)/.36,(.352-a.p.y)/.102),st,
+    float2 uv=k==9?float2(a.p.x/1.36,a.p.z/2.71):float2((.56-a.p.x)/.36,(.352-a.p.y)/.102);
+    if(k==5)uv=float2((a.k&256u)?1.:-1.,float(a.k>>9)-1.);
+    return {f.vp*w,w.xyz,(obj.model*float4(a.n,0)).xyz,c,k,uv,st,
             (obj.model*float4(t,0)).xyz,sign(dot(cross(float3(a.n),t),b)),layer};
 }
 float hash(float2 p){float3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -252,6 +254,11 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         float angle=atan2(ref.x,ref.z);
         float houses=step(ref.y,.032+.18*hash(float2(floor(angle*17),11)));
         float3 env=sky(ref,f)*.73;
+        if(ref.y>.04&&dist<32.){
+            float3 cloudPos=p+ref*((136.-p.y)/ref.y);
+            float cover=density(volume,cloudPos,time)*smoothstep(.04,.24,ref.y);
+            env=mix(env,night>.5?float3(.21,.22,.38):dusk?float3(1.,.51,.37):float3(.98,.99,1.),cover*.76);
+        }
         float skyline=hash(float2(floor(angle*24),1.));
         float strip=smoothstep(.006,.026,ref.y)*(1.-smoothstep(.025,.055,ref.y));
         env+=float3(.78,.77,.71)*strip;
@@ -261,6 +268,10 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
         float spec=powr(saturate(dot(ref,L)),82.)*light;
         float3 neon=mix(float3(.06,.68,1.),float3(1.,.06,.36),step(0.,ref.x));
         env+=night*neon*(.28*exp(-abs(ref.y-.21)*9.)+.52*powr(abs(sin(angle*5.)),24.));
+        // Long, narrow highlights on the clear coat from the horizon and roadside strips.
+        float horizon=exp(-abs(ref.y-.105)*44.);
+        env+=horizon*mix(float3(.82,.78,.62),neon*1.7,night);
+        env+=night*neon*1.13*exp(-abs(ref.y+.13)*52.);
         if(in.k==4)return float4(env*.77+base*.12+spec*.76,.60+.33*fres);
         if(in.k==1)c=c*(.94-.32*fres)+env*(.29+.79*fres)+spec*1.65+float3(.06,.09,.11)*powr(max(0.,N.y),4.);
         if(in.k==3)c=mix(c,env,.46)+spec;
@@ -272,6 +283,22 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     }
     if(in.k==5){
         float wet=noise(p.xz*.19+noise(p.zx*.48));
+        if(in.mirrorUV.y>=0.){
+            float x=in.mirrorUV.x,s=in.mirrorUV.y;
+            float edge=1.-abs(x);
+            float track=abs(fract(x*1.5+.5+.026*sin(s*.07854))-.5);
+            float rubber=1.-smoothstep(.105,.21,abs(track-.154)+.065*wet);
+            float grit=noise(p.xz*4.2);
+            c*=1.-rubber*(.085+.15*grit)-.24*exp(-edge*16.);
+            if(f.info.y==2){
+                float3 rail=x>0.?float3(1.,.045,.28):float3(.04,.93,.91);
+                float lamp=fract(s/16.+.5)-.5;
+                float pool=exp(-lamp*lamp*28.-edge*edge*3.);
+                float streak=abs(edge-.22+(grit-.5)*.11);
+                c+=rail*(.19*exp(-edge*6.)+.36*exp(-streak*14.)*fres)*(.31+wet);
+                c+=float3(.58,.78,1.)*pool*(.16+.19*wet);
+            }
+        }
         float streak=powr(saturate(1.-abs(sin((p.x+p.z)*.26+wet*.6))),4.);
         c+=mix(float3(.48,.64,.78),float3(.94,.58,.23),wet)*streak*night*.14;
         c+=sky(ref,f)*(.11+.18*night)*fres*smoothstep(.23,.74,wet);
@@ -293,6 +320,10 @@ fragment float4 lit(Out in[[stage_in]],constant Frame&f[[buffer(1)]],depth2d<flo
     }
     if(in.k==2||in.k==10)c=base*(in.k==2?1.89:1.14);
     if(in.k==2&&night>.5)c=mix(c,float3(dot(c,float3(.24,.62,.14))),.08);
+    if(in.layer==11&&in.k==0){
+        float transmission=powr(saturate(dot(L,-V)),3.)*light;
+        c+=base*float3(.83,.64,.22)*(.22+transmission);
+    }
     if(in.layer==3&&in.k==0)c*=float3(.77,.82,.59)*(.84+.29*noise(p.xz*.19));
     if(in.k>=13&&in.k<=17){
         constexpr sampler skin(filter::linear,mip_filter::linear,address::clamp_to_edge);
@@ -402,7 +433,10 @@ fragment float4 post(Screen in[[stage_in]],texture2d<float> image[[texture(0)]],
         glow+=weight*blur.sample(linearSampler,uv+offset*px*6.).rgb;
         glow+=.38*weight*blur.sample(linearSampler,uv+offset*px*17.).rgb;
     }
-    if(f.info.y==2&&uv.y>.32)c+=pavementReflection(uv,px,z,image,f);
+    if((f.info.y==2&&uv.y>.32)||(f.info.y<0&&uv.y>.5)){
+        float3 bounce=pavementReflection(uv,px,z,image,f);
+        c+=bounce*(f.info.y<0?.58:1.);
+    }
     c*=contact(z,uv,px);
     c+=glow*.039;
     // Soft glare around the visible sun; sample scene brightness for occlusion.
@@ -413,6 +447,18 @@ fragment float4 post(Screen in[[stage_in]],texture2d<float> image[[texture(0)]],
             float2 offset=(uv-sunUV)*float2(f.info.x/f.info.w,1.);
             float strength=smoothstep(.32,1.4,blur.sample(linearSampler,sunUV,level(0)).r);
             strength*=1.-smoothstep(.42,.52,max(abs(sunUV.x-.5),abs(sunUV.y-.5)));
+            // Integrate light through gaps in silhouettes using the resolved sky.
+            if(strength>.01&&dot(offset,offset)<.52){
+                constexpr sampler nearest(filter::nearest,address::clamp_to_edge);
+                float shafts=0.;
+                float jitter=hash(floor(in.pos.xy));
+                for(int j=0;j<12;j++){
+                    float t=(float(j)+jitter)/12.;
+                    float2 at=mix(uv,sunUV,t*.86);
+                    shafts+=step(.99999,z.sample(nearest,at))*(1.-t);
+                }
+                c+=float3(1.,.59,.31)*strength*shafts*.019*exp(-dot(offset,offset)*11.);
+            }
             c+=strength*float3(1.,.51,.22)*(.22*exp(-dot(offset,offset)*14.)+.17*exp(-abs(offset.y)*165.-abs(offset.x)*4.));
         }
     }
