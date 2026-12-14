@@ -1,5 +1,10 @@
 #include "ui.hpp"
 namespace {
+#ifdef _WIN32
+constexpr const char* fullscreenKey="Alt";
+#else
+constexpr const char* fullscreenKey="Cmd";
+#endif
 constexpr int ink=0x091426,slate=0x14263d,muted=0xb3c7da,sea=0x49f6ce,lemon=0xffdb53,cream=0xfffbef,red=0xff4362;
 constexpr int navKeys[]={5,40,31};
 const Track& preview(int id){
@@ -137,7 +142,7 @@ void UI::draw(const Game& g,int width,int height){
         text(555,709,17,muted,p.best[map]?"Rekord    "+timer(p.best[map]):"Rekord    --:--.--");
         panel(1000,655,380,92,lemon,1,16);bold(1035,669,49,ink,"START");text(1266,694,18,ink,"ENTER  >");
         panel(-700,759,3000,70,ink,.91);
-        text(55,773,17,cream,"TAB    Zmień tryb       K    Misje       T    Radio   /   "+string(stations[g.station])+"       M    Dźwięk       F    FPS       Cmd + Enter    Pełny ekran       Q    Wyjdź",1332);
+        text(55,773,17,cream,"TAB    Zmień tryb       K    Misje       T    Radio   /   "+string(stations[g.station])+"       M    Dźwięk       F    FPS       "+fullscreenKey+" + Enter    Pełny ekran       Q    Wyjdź",1332);
     }
     else if(g.mode==Race||g.mode==Paused){
         panel(37,34,294,89,ink,.94);panel(37,34,6,89,g.chase()?red:sea);

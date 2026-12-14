@@ -1,0 +1,20 @@
+PALM PANIC 2137  /  OSTATNI KURS
+
+Rozpakuj cały folder z archiwum i uruchom PalmPanic2137.exe.
+Zostaw obok gry plik palm.hlsl i katalogi audio oraz assets.
+Windows 10 lub 11, x64, DirectX 11. Gra działa offline.
+
+Enter   Start / zatwierdź             Alt + Enter lub F11   Pełny ekran
+W / S   Gaz i hamulec                 A / D   Skręcanie
+Spacja  Poślizg                       E       Użyj premii
+K       Dziennik misji                G       Mapy
+O       Ustawienia                    P       Pauza
+T       Radio                         M       Wyciszenie
+B       Widok w tył                   H       Klakson
+F       Licznik FPS                   Q       Wyjdź
+
+Na początek wciśnij K, wybierz George Droid i zatwierdź Enterem.
+Zapis gry znajdziesz w %LOCALAPPDATA%\Palm Panic 2137\profil.txt.
+
+https://github.com/rebixpl/palm-panic-2137
+Dekoder MP3: minimp3 (CC0), https://github.com/lieff/minimp3

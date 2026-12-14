@@ -1,5 +1,11 @@
 #pragma once
+#if defined(__APPLE__) && !defined(PALM_PORTABLE)
 #include <simd/simd.h>
+#else
+#include "../windows/vectors.hpp"
+#endif
+#include <cstdint>
+#include <string_view>
 #include <array>
 #include <algorithm>
 #include <cmath>
@@ -19,7 +25,13 @@ inline V4 vec(V v,float w){return {v.x,v.y,v.z,w};}
 inline M basis(V x,V y,V z,V p){return simd_matrix(vec(x,0),vec(y,0),vec(z,0),vec(p,1));}
 inline M trans(V p){return basis(V{1,0,0},up,V{0,0,1},p);}
 inline M scale(V s){return basis(V{s.x,0,0},V{0,s.y,0},V{0,0,s.z},V{});}
-inline M turn(float a,V axis=up){return simd_matrix4x4(simd_quaternion(a,axis));}
+inline M turn(float a,V axis=up){
+#if defined(__APPLE__) && !defined(PALM_PORTABLE)
+    return simd_matrix4x4(simd_quaternion(a,axis));
+#else
+    return rotation(a,axis);
+#endif
+}
 inline float smooth(float x){x=clamp(x,0.f,1.f);return x*x*(3-2*x);}
 inline float wrap(float x,float l){return x-l*floorf(x/l);}
 inline float approach(float a,float b,float v){return a+clamp(b-a,-v,v);}

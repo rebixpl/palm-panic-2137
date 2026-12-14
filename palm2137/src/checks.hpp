@@ -81,3 +81,48 @@ static void mechanics(Renderer& r){
     assert(g.won&&g.mode==Results&&g.done==15&&g.strikes>3);
     puts("PASS: steering, ramp, contacts, catch-up, radio, menus, missions, chase");
 }
+static void tests(Renderer& r){
+    mechanics(r);
+    Game g;g.stats=false;
+    for(int i=0;i<4;i++){g.profile.car=i;r.capture(g,"model"+to_string(i));}
+    g.profile.car=0;g.orbit=-1.43;r.capture(g,"wagon-rear");
+    g.profile.car=1;g.orbit=-1.43;r.capture(g,"taxi-rear");
+    g.orbit=0;g.key(36);assert(g.mode==Brief);r.capture(g,"brief");
+    g.key(36);assert(g.mode==Race);g.key(35);g.tick(.1);assert(g.mode==Paused&&g.count==3);g.key(35);
+    g.s=g.road.gates[0].s;g.count=0;g.tick(.008f);assert(g.item);
+    g.key(14);assert(!g.item);
+    g.start(false);g.count=0;g.held[13]=g.held[49]=g.held[0]=true;g.v=30;
+    for(int i=0;i<65;i++)g.tick(1.f/120);
+    g.held[49]=false;g.tick(1.f/120);assert(g.boost>0);
+    g.start(false);g.count=0;g.honk(false);assert(g.bots[0].stun>0);
+    for(int choice:{18,19}){
+        g.start(false);g.count=0;g.s=g.road.length*.49f;
+        g.tick(1.f/120);assert(g.call>0);
+        if(choice==18)r.capture(g,"support");
+        g.key(choice);assert(!g.call&&(choice==18?g.boost>0:g.shield>0));
+    }
+    for(int car=0;car<4;car++){
+        Game race;race.profile.car=car;
+        for(int track=0;track<3;track++){
+            race.key(36);assert(race.mode==Brief&&race.map==track);race.key(36);
+            race.held[13]=true;
+            int taxi=(car==1);for(auto b:race.bots)taxi+=b.car==1;assert(taxi==1);
+            for(int j=0;j<120*180&&race.mode==Race;j++){
+                float curve=race.road.at(race.s+race.v*.12f).bend;
+                float steer=clamp((curve*race.v-race.yaw*4.f-race.x*.12f)/cars[car].turn,-1.f,1.f);
+                race.held[0]=steer<race.input-.04f;race.held[2]=steer>race.input+.04f;
+                if(race.item)race.key(14);
+                if(!race.horn&&race.position>1)race.key(4);
+                race.tick(1.f/120);
+                assert(isfinite(race.s)&&abs(race.x)<=race.road.width);
+                if(car==1&&j==580){race.stats=false;r.capture(race,"race"+to_string(track));}
+                if(car==0&&track==1&&j==1295)r.capture(race,"airport");
+            }
+            printf("car %d track %d time %.2f position %d\n",car,track,race.time,race.position);
+            assert(race.mode==Results&&race.won&&race.profile.best[track]>0);
+            if(car==1&&track==2)r.capture(race,"end");
+            if(track!=2){race.key(36);assert(race.mode==Brief&&race.map==track+1);race.key(53);}
+        }
+    }
+    puts("PASS: garage, story, 12 races, collisions, pickups, horn, drift, rendering and audio");
+}

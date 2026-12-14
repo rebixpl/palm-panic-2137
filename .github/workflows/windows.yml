@@ -1,0 +1,47 @@
+name: Windows x64
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, windows-x64]
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'palm2137/**'
+      - 'audio/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build native Windows package
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          pwsh -NoProfile -File palm2137\windows\build.ps1
+      - name: Test the unpacked ZIP on Windows
+        shell: pwsh
+        run: |
+          Expand-Archive palm2137\build\windows\Palm-Panic-2137-Windows-x64.zip -DestinationPath 'Test gry'
+          $game = Resolve-Path 'Test gry\Palm-Panic-2137'
+          $proc = Start-Process "$game\PalmPanic2137.exe" -ArgumentList '--test' -PassThru
+          if (!$proc.WaitForExit(240000)) { $proc.Kill(); throw 'Timeout' }
+          Get-Content "$game\build\*.log" -ErrorAction Continue
+          if ($proc.ExitCode -ne 0) { throw "Game exited with code $($proc.ExitCode)" }
+          if (!(Test-Path "$game\build\escaped.png")) { throw 'No chase screenshot' }
+      - name: Capture test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-test
+          path: 'Test gry/Palm-Panic-2137/build/'
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: palm2137/build/windows/Palm-Panic-2137-Windows-x64.zip
+          compression-level: 0
+          if-no-files-found: error
