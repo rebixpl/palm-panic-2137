@@ -291,6 +291,19 @@ static void mechanics(Renderer& r){
 }
 static void tests(Renderer& r){
     mechanics(r);
+    for(auto size:{V2{1440,810},V2{2000,1255},V2{1920,1200},V2{1024,768},V2{2560,1080}}){
+        MenuLayout layout(size.x,size.y);
+        Game menu;menu.stats=true;menu.fps=120;menu.ms=8.33f;
+        layout.click(menu,size.x/2,50*layout.scale);
+        assert(menu.page==Jobs);
+        layout.click(menu,size.x/2,50*layout.scale);
+        assert(menu.page==Home);
+        layout.click(menu,size.x/2-500*layout.scale,size.y/2-125*layout.scale);
+        assert(menu.profile.car==1);
+        if(size.x==2000)r.capture(menu,"fullscreen",2000,1255);
+        layout.click(menu,size.x/2+450*layout.scale,size.y-105*layout.scale);
+        assert(menu.mode==Brief);
+    }
     {
         Game drive;drive.story=false;drive.stats=false;
         for(int i=0;i<4;i++){

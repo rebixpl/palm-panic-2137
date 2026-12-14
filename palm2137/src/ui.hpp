@@ -1,12 +1,30 @@
 #pragma once
 #include "game.hpp"
 struct Glyph {V2 point,uv;V4 color;};
+// Keep the 16:9 content at uniform scale, docking the menu bars to the viewport.
+struct MenuLayout {
+    float scale,extraX,extraY;
+    MenuLayout(float w,float h):scale(min(w/1440.f,h/810.f)),
+        extraX(max(0.f,w/(2*scale)-720)),extraY(max(0.f,h/(2*scale)-405)){}
+    void click(Game& g,float x,float y)const{
+        x=x/scale-extraX;
+        y=y/scale-extraY;
+        if(x<0||x>=1440)return;
+        if(y+extraY<102)y+=extraY;
+        else if(y<102)return;
+        else if(g.mode==Garage&&g.page==Home&&y>=650){
+            y-=extraY;
+            if(y<650)return;
+        }
+        if(y>=0&&y<810)g.click(x,y);
+    }
+};
 struct UI {
     static constexpr int W=2048,H=4096,cell=96,columns=21;
     static constexpr int white=0xfff8ea, gold=0xffcd39, mint=0x5dffe0, dark=0x101329, pink=0xfe366c;
     vector<Glyph> verts;
-    float advances[704]{},sx=1,sy=1;
-    V2 xy(float x,float y){return V2{(x-720)*sx,(405-y)*sy};}
+    float advances[704]{},sx=1,sy=1,shiftY=0,extraY=0,extraX=0;
+    V2 xy(float x,float y){return V2{(x-720)*sx,(405-y-shiftY)*sy};}
     void quad(V2 a,V2 b,V2 c,V2 d,V4 col,V2 uv=V2{-2,-2},V2 size=V2{}){
         Glyph p{a,uv,col},q{b,uv+V2{size.x,0},col},r{c,uv+size,col},s{d,uv+V2{0,size.y},col};
         verts.insert(verts.end(),{p,q,r,r,s,p});

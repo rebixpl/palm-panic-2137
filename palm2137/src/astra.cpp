@@ -99,7 +99,7 @@ void UI::chapter(const Game& g){
     bool flight=g.map==9,lab=g.map==10;
     if(g.mode==Results){
         float t=g.finale()?g.sceneTime:0;
-        panel(0,0,1440,64,ink);panel(0,766,1440,48,ink);
+        panel(-extraX,-extraY,1440+2*extraX,64+extraY,ink);panel(-extraX,766,1440+2*extraX,44+extraY,ink);
         bold(48,20,19,mint,g.finale()?"VICE CITY    /    21:37":"WADOWICE    /    OSTATNIA DOSTAWA");
         bold(1180,20,18,white,t<9.8f?"ENTER    POMIŃ":"ENTER    GARAŻ");
         if(t>=9.8f){
@@ -118,7 +118,7 @@ void UI::chapter(const Game& g){
     string goal=flight?"E    Ukradnij samolot przy drzwiach":lab?"E    Podłącz się do superkomputera":"E    Zdejmij pieczęć   "+to_string(g.progress)+" / 3";
     string controls="WASD  Ruch   Spacja  Bieg   Mysz / J L  Kamera";
     if(flight&&g.phase==3){
-        panel(0,0,1440,83,ink);panel(0,766,1440,55,ink);
+        panel(-extraX,-extraY,1440+2*extraX,83+extraY,ink);panel(-extraX,766,1440+2*extraX,44+extraY,ink);
         bold(60,29,21,mint,"VICE AIR    /    RZĄD 9    /    ENTER POMIŃ");
         return;
     }

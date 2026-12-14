@@ -48,9 +48,8 @@ static LRESULT CALLBACK eventsProc(HWND window,UINT msg,WPARAM key,LPARAM data){
         case WM_LBUTTONDOWN:
             if(g.mode==Garage||g.mode==Paused){
                 RECT rect;GetClientRect(window,&rect);
-                float factor=min(rect.right/1440.f,rect.bottom/810.f);
-                if(factor>0)g.click((GET_X_LPARAM(data)-rect.right*.5f)/factor+720,
-                                    (GET_Y_LPARAM(data)-rect.bottom*.5f)/factor+405);
+                if(rect.right>0&&rect.bottom>0)
+                    MenuLayout(rect.right,rect.bottom).click(g,GET_X_LPARAM(data),GET_Y_LPARAM(data));
             }
             return 0;
     }

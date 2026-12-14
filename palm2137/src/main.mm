@@ -186,10 +186,7 @@ static int play(Renderer& renderer,Sound& sound){
                 g.lookFoot(-e.scrollingDeltaX*scale,-e.scrollingDeltaY*scale);
             }else if(e.type==NSEventTypeLeftMouseDown&&(g.mode==Garage||g.mode==Paused)){
                 NSPoint p=[view convertPoint:e.locationInWindow fromView:nil];NSSize b=view.bounds.size;
-                float scale=min(b.width/1440.,b.height/810.);
-                float x=(p.x-b.width/2)/scale+720,y=(b.height/2-p.y)/scale+405;
-                if(y>=0&&y<810)g.click(x,y);
-                else [NSApp sendEvent:e];
+                if(b.width>0&&b.height>0)MenuLayout(b.width,b.height).click(g,p.x,b.height-p.y);
             }else [NSApp sendEvent:e];
         }
         if(g.full){[window toggleFullScreen:nil];g.full=false;}

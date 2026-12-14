@@ -32,7 +32,10 @@ void Game::click(float x,float y){
     if(y>=594&&y<630&&x>65&&x<422)key(15);
 }
 void UI::draw(const Game& g,int width,int height){
-    verts.clear();float factor=min(width/1440.f,height/810.f);sx=2*factor/width;sy=2*factor/height;
+    verts.clear();
+    MenuLayout layout(width,height);
+    sx=2*layout.scale/width;sy=2*layout.scale/height;
+    extraX=layout.extraX;extraY=layout.extraY;shiftY=0;
     auto& p=g.profile;
     auto mapView=[&](const Track& track,V2 origin,float extent,int color,bool live=false){
         float minx=999,minz=999,maxx=-999,maxz=-999;
@@ -60,13 +63,15 @@ void UI::draw(const Game& g,int width,int height){
         for(int i=0;i<4;i++)for(int j=0;j<3;j++)if((i+j)%2==0)panel(x+i*12-j*3,y+j*12,12,12,c,1,3);
     };
     auto nav=[&](){
-        panel(-1000,0,3500,102,ink,.96);checker(59,34,sea);
+        shiftY=-extraY;
+        panel(-extraX,0,1440+2*extraX,102,ink,.96);checker(59,34,sea);
         bold(120,32,31,cream,"PALM PANIC");bold(329,32,31,sea,"2137",73);
         for(int i=0;i<3;i++){
             int x=408+i*230;bool active=g.page==i+1;
             panel(x+13,30,191,46,active?sea:slate,1,9);
             center(x+114,42,19,active?ink:cream,array<string,3>{"G    MAPY","K    DZIENNIK","O    USTAWIENIA"}[i],173);
         }
+        shiftY=0;
     };
     if(g.page!=Home){
         panel(-1000,-1000,3700,2800,ink,.94);nav();
@@ -135,14 +140,16 @@ void UI::draw(const Game& g,int width,int height){
             panel(x,546,34,29,i?paints[i-1]:spec.color,1,6);
         }
         text(73,598,17,cream,"C    Lakier           R    Felgi    "+to_string(p.rim+1)+" / 3");
+        shiftY=extraY;
         panel(45,655,934,92,ink,.95);mapView(preview(map),V2{108,701},65,sea);
         text(183,668,17,sea,g.job>=0?"MISJA   /   "+string(jobs[g.job]):g.story?"FABUŁA   /   AKT 0"+to_string(map+1):"SZYBKI WYŚCIG");
         bold(182,695,29,cream,tracks[map],345);
         text(555,674,19,cream,g.job>=0?tasks[g.job]:g.story?goals[map]:"W / S    Zmień trasę",400);
         text(555,709,17,muted,g.job>=5?"WASD    Ruch    /    E    Akcja":map==3?"Marina   /   615 m przeprawy   /   1 okrążenie":p.best[map]?"Rekord    "+timer(p.best[map]):"Rekord    --:--.--");
         panel(1000,655,380,92,lemon,1,16);bold(1035,669,49,ink,"START");text(1266,694,18,ink,"ENTER  >");
-        panel(-700,759,3000,70,ink,.91);
+        panel(-extraX,759,1440+2*extraX,51,ink,.91);
         text(55,773,17,cream,"TAB    Zmień tryb       K    Misje       T    Radio   /   "+string(stations[g.station])+"       M    Dźwięk       F    FPS       "+fullscreenKey+" + Enter    Pełny ekran       Q    Wyjdź",1332);
+        shiftY=0;
     }
     else if(g.astra()&&g.mode!=Paused)chapter(g);
     else if(g.walking()||g.astra()){
@@ -339,6 +346,7 @@ void UI::draw(const Game& g,int width,int height){
         bold(362,y+9,16,sea,l.who);
         for(int i=0;i<int(rows.size());i++)text(362,y+34+26*i,20,cream,rows[i],704);
     }
+    if(g.mode==Garage||g.mode==Paused||g.page!=Home)shiftY=-extraY;
     if(g.stats){
         char b[100];snprintf(b,sizeof b,"%.0f FPS     %.1f ms     %s",g.fps,g.ms,g.sync?"SYNCH.":"BEZ LIMITU");
         float y=g.walking()&&g.mode==Race&&!g.intro()?130.f:33.f;
