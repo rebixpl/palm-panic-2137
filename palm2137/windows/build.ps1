@@ -16,6 +16,6 @@ $sources = (Get-ChildItem 'src\*.cpp').FullName
     shell32.lib ole32.lib uuid.lib d3d11.lib dxgi.lib d3dcompiler.lib windowscodecs.lib xaudio2.lib
 if ($LASTEXITCODE) {throw 'Blad kompilacji'}
 Copy-Item 'windows\palm.hlsl', 'windows\START.txt' $out -Force
-Copy-Item 'assets\*.mesh', 'assets\host.png', 'assets\fox.png', 'assets\mc.png', 'assets\sam.png', 'assets\papa.png' "$out\assets" -Force
+Copy-Item 'assets\*.mesh', 'assets\*.png' "$out\assets" -Force
 Copy-Item '..\audio\*.mp3', 'voices\*.mp3' "$out\audio" -Force
 Compress-Archive -Path $out -DestinationPath "$dir\Palm-Panic-2137-Windows-x64.zip" -Force

@@ -27,26 +27,25 @@ struct Target {
     ComPtr<ID3D11ShaderResourceView> resource;
 };
 struct GPUModel {Buffer vertices;UINT solid,glass;};
-struct Frame {M vp,light,inv;V4 eye,sun,info;};
-struct Instance {M model;V4 paint;};
-static_assert(sizeof(Frame)==240&&sizeof(Instance)==80&&sizeof(Glyph)==32);
+struct Frame {M vp,light,inv;V4 eye,sun,info,wake,headlamps,shutter;};
+struct Instance {M model;V4 paint;UINT surface,padding[3];};
+static_assert(sizeof(Frame)==288&&sizeof(Instance)==96&&sizeof(Glyph)==32);
 
 static M look(V eye,V at,M* inverse=nullptr){
     V z=norm(eye-at),x=norm(cross3(up,z)),y=cross3(z,x);
     if(inverse)*inverse=basis(x,y,z,eye);
     return basis(V{x.x,y.x,z.x},V{x.y,y.y,z.y},V{x.z,y.z,z.z},V{-dot3(x,eye),-dot3(y,eye),-dot3(z,eye)});
 }
-static Frame camera(const Scene& view,const Game& g,float aspect,int map){
-    float y=min(1.f,aspect*9/16)/tanf(PiF*view.lens/360),x=y/aspect,z=720.f/(.115f-720.f),d=z*.115f;
+static void project(Frame& f,V eye,V aim,float aspect,float lens,float farClip,bool cube=false){
+    float y=cube?1.f:min(1.f,aspect*9/16)/tanf(PiF*lens/360),x=y/aspect,z=farClip/(.115f-farClip),d=z*.115f;
     M proj=simd_matrix(V4{x,0,0,0},V4{0,y,0,0},V4{0,0,z,-1},V4{0,0,d,0});
     M invProj=simd_matrix(V4{1/x,0,0,0},V4{0,1/y,0,0},V4{0,0,0,1/d},V4{0,0,-1,z/d});
-    M invLook,cam=look(view.eye,view.aim,&invLook);
-    V sun=norm(V{-.45,.79,.53});
-    float r=map<0?9.f:52.f;
-    M ortho=simd_matrix(V4{1/r,0,0,0},V4{0,1/r,0,0},V4{0,0,-1.f/255,0},V4{0,0,0,1});
-    return {mul(proj,cam),mul(ortho,look(view.aim+sun*115,view.aim)),mul(invLook,invProj),
-        vec(view.eye,g.t),vec(sun,1),V4{0,float(map),g.mode==Race?smooth(g.boost*3):0.f,0}};
+    M invLook;
+    f.vp=mul(proj,look(eye,aim,&invLook));
+    f.inv=mul(invLook,invProj);
+    f.eye=vec(eye,f.eye.w);
 }
+struct GPUVertex {Vertex v;UINT projection;};
 
 struct Renderer {
     static constexpr auto HDR=DXGI_FORMAT_R16G16B16A16_FLOAT,Display=DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -56,13 +55,17 @@ struct Renderer {
     ComPtr<ID3D11DepthStencilState> write,read,off;
     ComPtr<ID3D11BlendState> blend;
     ComPtr<ID3D11RasterizerState> raster,biased;
-    ComPtr<ID3D11SamplerState> linearSampler,compareSampler;
+    ComPtr<ID3D11SamplerState> linearSampler,compareSampler,tile,repeat3,nearest;
     Layout shapeLayout,uiLayout;
     VS worldVert,depthVert,uiVert,screen;
-    PS solid,sky,extract,bloom,overlay;
+    PS solid,sky,extract,bloom,overlay,resolveDepth;
     Target light,scene,depth,ms,glow,display,atlas;
     Buffer frame,instance,letters;
-    Target faces[5];
+    Target faces[5],mirror,mirrorDepth,probe,previous,probeDepth,resolved;
+    ComPtr<ID3D11ShaderResourceView> maps,volume;
+    int probeMap=-99;
+    V probeCenter{};
+    bool blendProbe=false;
     GPUModel mesh[Count]{};
     Scene view;
     UI ui;
@@ -85,23 +88,33 @@ struct Renderer {
     }
     void upload(int id,const Mesh& m,UINT glass=0){
         auto n=UINT(m.data.size());
-        mesh[id]={buffer(n*sizeof(Vertex),D3D11_BIND_VERTEX_BUFFER,m.data.data()),n-glass,glass};
+        if(n%3)throw runtime_error("Incomplete mesh");
+        vector<GPUVertex> verts(n);
+        auto p=[&](UINT i){const auto& v=m.data[i];return V{v.x,v.y,v.z};};
+        for(UINT i=0;i<n;i+=3){
+            V normal=cross3(p(i+1)-p(i),p(i+2)-p(i));
+            float x=fabsf(normal.x),y=fabsf(normal.y),z=fabsf(normal.z);
+            UINT axis=x>max(y,z)?1:y>z?2:0;
+            for(int j=0;j<3;j++)verts[i+j]={m.data[i+j],axis};
+        }
+        mesh[id]={buffer(n*sizeof(GPUVertex),D3D11_BIND_VERTEX_BUFFER,verts.data()),n-glass,glass};
     }
     Target target(int width,int height,DXGI_FORMAT fmt,int n=1){
         bool z=fmt==DXGI_FORMAT_D32_FLOAT;
         Target t;D3D11_TEXTURE2D_DESC d{};
         d.Width=width;d.Height=height;d.MipLevels=d.ArraySize=1;d.SampleDesc.Count=n;
         d.Format=z?DXGI_FORMAT_R32_TYPELESS:fmt;
-        d.BindFlags=(z?D3D11_BIND_DEPTH_STENCIL:D3D11_BIND_RENDER_TARGET)|(n==1?D3D11_BIND_SHADER_RESOURCE:0);
+        d.BindFlags=(z?D3D11_BIND_DEPTH_STENCIL:D3D11_BIND_RENDER_TARGET)|(n==1||z?D3D11_BIND_SHADER_RESOURCE:0);
         check(device->CreateTexture2D(&d,nullptr,&t.texture),"Tekstura");
         if(z){
             D3D11_DEPTH_STENCIL_VIEW_DESC v{};v.Format=fmt;
             v.ViewDimension=n==1?D3D11_DSV_DIMENSION_TEXTURE2D:D3D11_DSV_DIMENSION_TEXTURE2DMS;
             check(device->CreateDepthStencilView(t.texture.Get(),&v,&t.depth),"Bufor głębokości");
         }else check(device->CreateRenderTargetView(t.texture.Get(),nullptr,&t.color),"Obraz Direct3D");
-        if(n==1){
+        if(n==1||z){
             D3D11_SHADER_RESOURCE_VIEW_DESC s{};
-            s.Format=z?DXGI_FORMAT_R32_FLOAT:fmt;s.ViewDimension=D3D11_SRV_DIMENSION_TEXTURE2D;s.Texture2D.MipLevels=1;
+            s.Format=z?DXGI_FORMAT_R32_FLOAT:fmt;s.ViewDimension=n==1?D3D11_SRV_DIMENSION_TEXTURE2D:D3D11_SRV_DIMENSION_TEXTURE2DMS;
+            if(n==1)s.Texture2D.MipLevels=1;
             check(device->CreateShaderResourceView(t.texture.Get(),&s,&t.resource),"Tekstura shadera");
         }
         return t;
@@ -150,12 +163,12 @@ struct Renderer {
         };
         vs(worldVert,"worldVert",&shapeLayout,{
             {"POSITION",0,DXGI_FORMAT_R32G32B32_FLOAT,0,0},{"NORMAL",0,DXGI_FORMAT_R32G32B32_FLOAT,0,12},
-            {"COLOR",0,DXGI_FORMAT_R32_UINT,0,24},{"TEXCOORD",0,DXGI_FORMAT_R32_UINT,0,28}});
+            {"COLOR",0,DXGI_FORMAT_R32_UINT,0,24},{"TEXCOORD",0,DXGI_FORMAT_R32_UINT,0,28},{"TEXCOORD",1,DXGI_FORMAT_R32_UINT,0,32}});
         vs(uiVert,"uiVert",&uiLayout,{
             {"POSITION",0,DXGI_FORMAT_R32G32_FLOAT,0,0},{"TEXCOORD",0,DXGI_FORMAT_R32G32_FLOAT,0,8},
             {"COLOR",0,DXGI_FORMAT_R32G32B32A32_FLOAT,0,16}});
         vs(screen,"screen");vs(depthVert,"depthVert");
-        ps(sky,"background");ps(solid,"lit");ps(extract,"extractGlow");ps(bloom,"post");ps(overlay,"uiFrag");
+        ps(resolveDepth,"resolveDepth");ps(sky,"background");ps(solid,"lit");ps(extract,"extractGlow");ps(bloom,"post");ps(overlay,"uiFrag");
     }
     explicit Renderer(HWND window){
         DXGI_SWAP_CHAIN_DESC sc{};
@@ -203,6 +216,16 @@ struct Renderer {
         check(device->CreateSamplerState(&sm,&linearSampler),"Próbkowanie");
         sm.Filter=D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;sm.ComparisonFunc=D3D11_COMPARISON_LESS_EQUAL;
         check(device->CreateSamplerState(&sm,&compareSampler),"Próbkowanie cieni");
+        sm.Filter=D3D11_FILTER_MIN_MAG_MIP_POINT;sm.ComparisonFunc=D3D11_COMPARISON_NEVER;
+        check(device->CreateSamplerState(&sm,&nearest),"Depth sampling");
+        sm.Filter=D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sm.AddressU=sm.AddressV=sm.AddressW=D3D11_TEXTURE_ADDRESS_WRAP;
+        check(device->CreateSamplerState(&sm,&repeat3),"Volume sampling");
+        sm.Filter=D3D11_FILTER_ANISOTROPIC;sm.MaxAnisotropy=4;
+        sm.AddressU=sm.AddressV=sm.AddressW=D3D11_TEXTURE_ADDRESS_MIRROR;
+        check(device->CreateSamplerState(&sm,&tile),"Material sampling");
+        mirror=target(512,144,HDR);mirrorDepth=target(512,144,DXGI_FORMAT_D32_FLOAT);
+        probe=target(512,512,HDR);previous=target(512,512,HDR);probeDepth=target(512,512,DXGI_FORMAT_D32_FLOAT);
         light=target(shadowSize,shadowSize,DXGI_FORMAT_D32_FLOAT);
         frame=buffer(sizeof(Frame),D3D11_BIND_CONSTANT_BUFFER);
         instance=buffer(sizeof(Instance),D3D11_BIND_CONSTANT_BUFFER);
@@ -217,6 +240,7 @@ struct Renderer {
         for(i=Crate;i<Count;i++)upload(i,prop(Model(i)));
         ComPtr<IWICImagingFactory> factory;
         check(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory)),"WIC");
+        loadMaterials(factory.Get());
         int slot=0;
         for(auto file:{L"host.png",L"fox.png",L"mc.png",L"sam.png",L"papa.png"}){
             ComPtr<IWICBitmapDecoder> decoder;
@@ -236,6 +260,7 @@ struct Renderer {
             ctx->UpdateSubresource(face.texture.Get(),0,nullptr,pixels.data(),width*4,0);
         }
     }
+    #include "materials.hpp"
     void resize(int width,int height){
         if(w==width&&h==height)return;
         w=width;h=height;
@@ -246,7 +271,7 @@ struct Renderer {
             check(device->CreateRenderTargetView(display.texture.Get(),nullptr,&display.color),"Ekran");
         }else display=target(w,h,Display);
         depth=target(w,h,DXGI_FORMAT_D32_FLOAT,samples);scene=target(w,h,HDR);
-        if(samples>1)ms=target(w,h,HDR,samples);
+        if(samples>1){ms=target(w,h,HDR,samples);resolved=target(w,h,DXGI_FORMAT_R32_FLOAT);}
         glow=target(max(1,w/5),max(1,h/5),HDR);
     }
     void pass(Target* color,Target* z,int width,int height){
@@ -260,20 +285,25 @@ struct Renderer {
         ctx->IASetInputLayout(nullptr);ctx->VSSetShader(screen.Get(),nullptr,0);
         ctx->PSSetShader(shader.Get(),nullptr,0);ctx->Draw(3,0);
     }
-    void models(int passIndex){
+    void models(int passIndex,bool rear=false,bool captureProbe=false){
         bool shadows=passIndex==0,glass=passIndex==2;
         ctx->IASetInputLayout(shapeLayout.Get());ctx->VSSetShader(shadows?depthVert.Get():worldVert.Get(),nullptr,0);
         ctx->PSSetShader(shadows?nullptr:solid.Get(),nullptr,0);
         ctx->OMSetDepthStencilState(glass?read.Get():write.Get(),0);
         ctx->OMSetBlendState(shadows?nullptr:blend.Get(),nullptr,~0u);
-        UINT stride=sizeof(Vertex),offset=0;
+        UINT stride=sizeof(GPUVertex),offset=0;
         for(auto& d:view.list){
+            if(captureProbe&&d.model!=World&&d.model!=Ferris&&!(d.model>=Hotel&&d.model<=Coconut))continue;
+            if((rear||passIndex==0)&&(d.model>=Dash0||d.model==Needle))continue;
             auto& m=mesh[d.model];
-            if((glass&&!m.glass)||(shadows&&(d.model==Shade||d.model==Shard)))continue;
-            Instance obj={d.pose,vec(rgb(d.color),float(d.rim))};
+            if((passIndex==1&&d.model==Shade)||(passIndex==2&&!m.glass&&d.model!=Shade)||(passIndex==0&&(d.model==Shade||d.model==Shard)))continue;
+            Instance obj={d.pose,vec(rgb(d.color),float(d.rim)),
+                d.model==Wheel?5u:d.model==Jumbo?18u:d.model==Deck?12u:d.model>=Dash0?6u:
+                (d.model>=Dancer&&d.model<=Stride)||d.model==Cabin||d.model==Sam||d.model==Papa?9u:1u};
             update(instance.Get(),&obj,sizeof(obj));
             ctx->IASetVertexBuffers(0,1,m.vertices.GetAddressOf(),&stride,&offset);
-            ctx->Draw(glass?m.glass:m.solid,glass?m.solid:0);
+            bool transparent=glass&&d.model!=Shade;
+            ctx->Draw(transparent?m.glass:m.solid,transparent?m.solid:0);
         }
     }
     void draw(Game& g,int width,int height){
@@ -283,22 +313,101 @@ struct Renderer {
             map=id;heist=g.chase();Mesh env;env.scenery(g,id);upload(World,env);
         }
         view.compose(g);ui.draw(g,w,h);
-        Frame f=camera(view,g,float(w)/h,map);
+        bool night=map==2||(map>=5&&map<=8)||map==10;
+        V sun=night?norm(V{.29f,.22f,1.f}):norm(V{.32f,map<0?.14f:map==0||map==9?.185f:.52f,-1.f});
+        V focus=view.aim;
+        float r=map<0?9.f:map==9&&view.eye.y>20?145.f:map>=5&&map!=7?23.f:50.f;
+        // Stabilize the light projection on whole shadow texels.
+        V right=norm(cross3(up,sun)),vertical=cross3(sun,right);
+        float texel=2*r/shadowSize;
+        for(V axis:{right,vertical})focus-=axis*remainderf(dot3(focus,axis),texel);
+        M ortho=simd_matrix(V4{1/r,0,0,0},V4{0,1/r,0,0},V4{0,0,-1.f/360,0},V4{0,0,0,1});
+        Frame f={M{},mul(ortho,look(focus+sun*180,focus)),M{},vec(view.eye,g.t),vec(sun,1),
+            V4{float(w),float(map),g.mode==Race?smooth(g.boost*3):0.f,float(h)},V4{0,0,0,0},V4{},V4{}};
+        if(map==2){
+            auto a=g.road.at(g.s);
+            V car=a.p+a.right*g.x,forward=norm(a.dir*cosf(g.yaw)+a.right*sinf(g.yaw));
+            f.headlamps={car.x,car.z,forward.x,forward.z};
+        }
+        if(g.sailing()&&g.mode!=Garage){
+            auto a=g.road.at(g.s);V p=a.p+a.right*g.x;
+            f.wake={p.x,p.z,g.road.reverse?-1.f:1.f,min(1.f,g.v/28)*smooth(1-p.y)};
+        }
+        project(f,view.eye,view.aim,float(w)/h,view.lens,g.flyover()||map==9?1750.f:720.f);
+
         update(frame.Get(),&f,sizeof f);
         ID3D11Buffer* cb[]={frame.Get(),instance.Get()};ctx->VSSetConstantBuffers(0,2,cb);ctx->PSSetConstantBuffers(0,1,cb);
-        ID3D11SamplerState* samplers[]={linearSampler.Get(),compareSampler.Get()};
-        ctx->PSSetSamplers(0,2,samplers);
+        ID3D11SamplerState* samplers[]={linearSampler.Get(),compareSampler.Get(),tile.Get(),repeat3.Get(),nearest.Get()};
+        ctx->PSSetSamplers(0,5,samplers);
         ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         pass(nullptr,&light,shadowSize,shadowSize);ctx->RSSetState(biased.Get());models(0);
-        pass(samples>1?&ms:&scene,&depth,w,h);ctx->RSSetState(raster.Get());fullscreen(sky);
+        ctx->RSSetState(raster.Get());
         ctx->PSSetShaderResources(2,1,light.resource.GetAddressOf());
         for(int i=0;i<5;i++)ctx->PSSetShaderResources(3+i,1,faces[i].resource.GetAddressOf());
+        ctx->PSSetShaderResources(8,1,maps.GetAddressOf());
+        ctx->PSSetShaderResources(9,1,volume.GetAddressOf());
+        ID3D11ShaderResourceView* empty[3]={};
+        ctx->PSSetShaderResources(10,3,empty);
+        bool reflective=map<0||(map<=3&&!g.walking()&&!g.inside());
+        f.sun.w=reflective?1:0;
+        if(reflective){
+            V center={1.43,2.18,0};
+            if(map>=0){
+                auto a=g.road.at(g.s);
+                center=a.p+a.right*g.x+up*1.17f;
+            }
+            float travel=simd_length(center-probeCenter);
+            if(probeMap!=map||travel>=2.5f){
+                blendProbe=probeMap==map&&travel<5.f;
+                swap(previous,probe);
+                pass(&probe,&probeDepth,512,512);
+                ctx->PSSetShaderResources(2,1,light.resource.GetAddressOf());
+                float transparent[4]={};ctx->ClearRenderTargetView(probe.color.Get(),transparent);
+                Frame face=f;face.sun.w=0;
+                V directions[]={{0,0,-1},{1,0,0},{0,0,1},{-1,0,0}};
+                for(int i=0;i<4;i++){
+                    D3D11_VIEWPORT rect={float(i%2*256),float(i/2*256),256,256,0,1};
+                    ctx->RSSetViewports(1,&rect);
+                    project(face,center,center+directions[i],1,90,320,true);
+                    update(frame.Get(),&face,sizeof face);
+                    models(1,false,true);
+                }
+                probeCenter=center;probeMap=map;
+                travel=0;
+            }
+            f.shutter.w=blendProbe?smooth(travel/2.5f):1.f;
+        }else probeMap=-99;
+        if(map>=0&&map<=3&&g.mode==Race&&!g.walking()&&!g.flyover()&&g.v>12){
+            V step=g.road.at(g.s).dir*(min(g.v,80.f)/90.f);
+            f.shutter.x=step.x;f.shutter.y=step.y;f.shutter.z=step.z;
+        }
+        if(g.inside()){
+            Frame rear=f;
+            project(rear,view.mirrorEye,view.mirrorAim,512.f/144,36,720);
+            update(frame.Get(),&rear,sizeof rear);
+            pass(&mirror,&mirrorDepth,512,144);
+            fullscreen(sky);
+            ctx->PSSetShaderResources(2,1,light.resource.GetAddressOf());
+            models(1,true);models(2,true);
+        }
+        update(frame.Get(),&f,sizeof f);
+        pass(samples>1?&ms:&scene,&depth,w,h);fullscreen(sky);
+        ctx->PSSetShaderResources(2,1,light.resource.GetAddressOf());
+        ID3D11ShaderResourceView* reflections[]={mirror.resource.Get(),probe.resource.Get(),previous.resource.Get()};
+        ctx->PSSetShaderResources(10,3,reflections);
         models(1);models(2);
+        if(samples>1){
+            pass(&resolved,nullptr,w,h);
+            ctx->PSSetShaderResources(13,1,depth.resource.GetAddressOf());
+            fullscreen(resolveDepth);
+            ctx->PSSetShaderResources(13,1,empty);
+        }
         pass(&glow,nullptr,max(1,w/5),max(1,h/5));
         if(samples>1)ctx->ResolveSubresource(scene.texture.Get(),0,ms.texture.Get(),0,HDR);
         ctx->PSSetShaderResources(0,1,scene.resource.GetAddressOf());fullscreen(extract);
         pass(&display,nullptr,w,h);
         ID3D11ShaderResourceView* inputs[]={scene.resource.Get(),glow.resource.Get()};
+        ctx->PSSetShaderResources(2,1,(samples>1?resolved:depth).resource.GetAddressOf());
         ctx->PSSetShaderResources(0,2,inputs);fullscreen(bloom);
         if(!ui.verts.empty()){
             UINT stride=sizeof(Glyph),offset=0,bytes=UINT(ui.verts.size())*stride;
