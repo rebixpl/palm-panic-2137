@@ -61,7 +61,7 @@ constexpr const char* jobs[]={"Papier na 21:37","Próba podwozia","Trzy krótkie
 constexpr const char* tasks[]={"Zbierz 3 rolki w 60 sekund","Wyląduj po 2 skokach z ramp","Zatrąb przy 3 żółtych przystankach","Wywieź łup i unikaj czerwonych pasów","Dopłyń na wyspę i wygraj wyścig","Rozkręć imprezę i uratuj Jeffreya","Zabierz akta i wróć do Vice City","Przejmij odrzutowiec i zdobądź Astrę 7"};
 constexpr const char* details[]={"Jan Paweł II w obiektywie","Licencja pilota zastępczego","Janek ma trzy kursy naraz","Napad na Bank Laguny","Wyspa Epsteina   /   Amfibia","DJ Hawking   /   Dwie misje","Lochy   /   Ucieczka","Vice City   /   Tron i kremówki"};
 constexpr const int targets[]={3,2,3,1,1,2,3,4};
-constexpr int dj=44, optionCount=8;
+constexpr int dj=44, optionCount=9;
 struct Settings {
     int level=1,sensitivity=1,station=0,done=0;
     bool rubber=true,stats=true,sync=true,mute=false,captions=true;
@@ -80,6 +80,7 @@ struct Spark {V p,v;float life;int color;};
 struct Profile {int stage=0,car=0,paint=0,rim=0,map=0;float best[3]{};};
 enum Mode {Garage,Brief,Race,Paused,Results};
 struct Game : Settings {
+    bool eco=false;
     Profile profile;
     Track road;Mode mode=Garage;
     bool story=true,dirty=false,exit=false,full=false;

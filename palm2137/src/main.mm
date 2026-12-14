@@ -89,15 +89,18 @@ struct Sound {
         else if(clips[91].playing)[clips[91] pause];
     }
 };
+#include "frame_pacer.hpp"
 static void profile(Game& g,bool save){
     NSUserDefaults* prefs=NSUserDefaults.standardUserDefaults;
     if(save){
         [prefs setObject:[NSData dataWithBytes:&g.profile length:sizeof(Profile)] forKey:@"profile1"];
+        [prefs setBool:g.eco forKey:@"eco30"];
         [prefs setBool:g.cockpit forKey:@"cockpitView"];
         Settings prefs2=g;
         [prefs setObject:[NSData dataWithBytes:&prefs2 length:sizeof prefs2] forKey:@"preferences2"];
         g.dirty=false;
     }else{
+        g.eco=[prefs boolForKey:@"eco30"];
         g.cockpit=[prefs boolForKey:@"cockpitView"];
         NSData* config=[prefs dataForKey:@"preferences2"];
         if(config.length==sizeof(Settings)){
@@ -163,6 +166,7 @@ static int play(Renderer& renderer,Sound& sound){
     NSView* view=window.contentView;view.wantsLayer=YES;view.layer=layer;
     [window center];[window makeKeyAndOrderFront:nil];[NSApp activate];
     double prev=CACurrentMediaTime(),stamp=prev,acc=0;
+    FramePacer pacer;
     int frames=0;bool live=true;
     while(!g.exit)@autoreleasepool{
         for(;;){
@@ -197,6 +201,7 @@ static int play(Renderer& renderer,Sound& sound){
         if(live&&!active)g.pause();
         live=active;
         if(!active){sound.update(g,false);[NSThread sleepForTimeInterval:.045];prev=stamp=CACurrentMediaTime();frames=0;continue;}
+        pacer.wait(g.eco);
         double now=CACurrentMediaTime();acc+=min(.1,now-prev);prev=now;
         while(acc>=1./120){g.tick(1.f/120);acc-=1./120;}
         if(now-stamp>.5&&frames){

@@ -7,6 +7,7 @@
 #include <windowsx.h>
 #include <shlobj.h>
 #include <chrono>
+#include "../src/frame_pacer.hpp"
 #include <iomanip>
 #include "renderer.hpp"
 #include "sound.hpp"
@@ -98,7 +99,7 @@ static void profile(Game& g,const fs::path& file,bool save){
         f<<p.stage<<' '<<p.car<<' '<<p.paint<<' '<<p.rim<<' '<<p.map<<' '<<setprecision(9);
         for(float t:p.best)f<<t<<' ';
         f<<g.level<<' '<<g.sensitivity<<' '<<g.station<<' '<<g.done<<' '<<g.rubber<<' '
-         <<g.stats<<' '<<g.sync<<' '<<g.mute<<' '<<g.captions<<'\n';
+         <<g.stats<<' '<<g.sync<<' '<<g.mute<<' '<<g.captions<<' '<<g.eco<<'\n';
         f.close();
         if(!f||!MoveFileExW(tmp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING))
             throw runtime_error("Nie udało się zapisać profilu.");
@@ -110,6 +111,8 @@ static void profile(Game& g,const fs::path& file,bool save){
         f>>s.level>>s.sensitivity>>s.station>>s.done>>s.rubber>>s.stats>>s.sync>>s.mute>>s.captions;
         if(f&&unsigned(p.stage)<3&&unsigned(p.car)<4&&unsigned(p.paint)<7&&unsigned(p.rim)<3&&
            unsigned(p.map)<3&&unsigned(s.level)<3&&unsigned(s.sensitivity)<3&&unsigned(s.station)<3&&unsigned(s.done)<(1u<<size(jobs))){
+            bool eco=false;
+            g.eco=(f>>eco)&&eco; // Older profiles end after captions.
             g.profile=p;static_cast<Settings&>(g)=s;
         }
     }
@@ -133,6 +136,7 @@ static void play(HINSTANCE app,Sound& sound){
     HWND window=createWindow(app,g);Renderer r(window);ShowWindow(window,SW_SHOW);
     using Clock=chrono::steady_clock;
     auto prev=Clock::now(),stamp=prev;
+    FramePacer pacer;
     int frames=0;double acc=0;
     while(!g.exit){
         MSG e;
@@ -148,6 +152,7 @@ static void play(HINSTANCE app,Sound& sound){
             MsgWaitForMultipleObjects(0,nullptr,FALSE,60,QS_ALLINPUT);
             prev=stamp=Clock::now();frames=0;continue;
         }
+        pacer.wait(g.eco);
         auto now=Clock::now();acc+=min(.1,chrono::duration<double>(now-prev).count());prev=now;
         while(acc>=1./120){g.tick(1.f/120);acc-=1./120;}
         double elapsed=chrono::duration<double>(now-stamp).count();
@@ -168,15 +173,16 @@ static void windowsTests(HINSTANCE app,Sound& sound){
     SendMessageW(window,WM_KEYUP,'K',0);assert(!g.held[40]);
     SendMessageW(window,WM_KEYDOWN,VK_ESCAPE,0);assert(g.page==Home);
     assert(inputKey('3')==20&&inputKey('7')==26);
-    g.profile.car=1;g.done=133;g.sensitivity=2;
+    g.profile.car=1;g.done=133;g.eco=true;g.sensitivity=2;
     profile(g,L"build/test-profile.txt",true);
     Game loaded;profile(loaded,L"build/test-profile.txt",false);
-    assert(loaded.done==133&&loaded.profile.car==1&&loaded.sensitivity==2);
+    assert(loaded.eco&&loaded.done==133&&loaded.profile.car==1&&loaded.sensitivity==2);
     printf("Audio decoded. Output device: %s\n",sound.output?"yes":"none");
     sound.update(g,true);g.start(true);sound.update(g,true);
     {
         Renderer swap(window);
-        swap.draw(g,800,450);swap.draw(g,960,540);
+        swap.draw(g,800,450);g.sync=false;swap.draw(g,960,540);
+        swap.draw(g,800,450);g.sync=true;swap.draw(g,800,450);
         puts("PASS: Win32 window, keyboard, save and DXGI presentation");
     }
     DestroyWindow(window);

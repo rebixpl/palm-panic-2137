@@ -135,6 +135,7 @@ void Game::setting(int d){
         case 5: mute=!mute;break;
         case 6: stats=!stats;break;
         case 7: sync=!sync;break;
+        case 8: eco=!eco;break;
     }
     dirty=true;sound(Click);
 }

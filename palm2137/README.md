@@ -72,6 +72,8 @@ W garażu Enter otwiera pierwszy akt, a kolejny Enter rozpoczyna odliczanie. Try
 | M / F / V | Dźwięk, licznik FPS z czasem klatki, VSync |
 | Q | Zamknij grę |
 
+**O → Oszczędzanie energii (30 FPS)** ogranicza liczbę renderowanych klatek w menu i podczas gry. Opcja jest domyślnie wyłączona. Gra zapamiętuje ją osobno od VSync. Klawisz **V** przełącza synchronizację pionową. Przy wyłączonym VSync i ECO gra nie narzuca limitu FPS, ale sterownik lub system może nadal ograniczać liczbę klatek.
+
 Zwykły wyścig ma dwa okrążenia i pięciu komputerowych przeciwników. W porcie wystarczy podium, na lotnisku liczą się pierwsze dwa miejsca, na Neonowej Mili wygrywa tylko pierwszy. Gra zapisuje lokalnie następny akt, czasy i ustawienia auta. Po finale można ponownie rozegrać historię. Przy wyborze auta zmieniony lakier pozostaje aktywny. Pierwsza próbka przywraca fabryczny kolor.
 
 ## Zlecenia w dzienniku

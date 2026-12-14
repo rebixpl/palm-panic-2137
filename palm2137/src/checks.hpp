@@ -211,7 +211,12 @@ static void mechanics(Renderer& r){
     Game g;g.stats=false;
     g.key(5);r.capture(g,"maps");g.key(2);g.key(36);assert(g.route()==1&&!g.story);
     g.key(31);g.key(2);assert(g.level==2);g.key(1);g.key(2);assert(!g.rubber);
-    r.capture(g,"settings");g.key(53);
+    assert(!g.eco);
+    g.click(980,642);assert(g.cursor==8&&g.eco);
+    g.key(9);assert(g.eco&&!g.sync);
+    r.capture(g,"settings");
+    g.key(36);assert(!g.eco&&!g.sync);
+    g.key(9);g.key(1);assert(g.cursor==0&&g.sync);g.key(53);
     g.key(40);g.key(1);r.capture(g,"jobs");g.key(36);g.start(true);
     assert(g.job==0&&g.mode==Brief&&g.talk==36);
     r.capture(g,"museum");g.key(36);g.count=0;

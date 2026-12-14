@@ -6,6 +6,7 @@ constexpr const char* fullscreenKey="Alt";
 constexpr const char* fullscreenKey="Cmd";
 #endif
 constexpr int ink=0x091426,slate=0x14263d,muted=0xb3c7da,sea=0x49f6ce,lemon=0xffdb53,cream=0xfffbef,red=0xff4362;
+constexpr int optionStep=52;
 constexpr int navKeys[]={5,40,31};
 const Track& preview(int id){
     static const auto circuits=[](){array<Track,4> a;for(int i=0;i<4;i++)a[i].make(i);return a;}();
@@ -18,7 +19,7 @@ void Game::click(float x,float y){
         if(y>686){key(x>880?36:53);return;}
         if(page==MapPage&&x>=105&&x<1335&&y>=205&&y<636){cursor=(x-105)/410;key(36);}
         if(page==Jobs&&x>115&&x<1325&&y>=210&&y<660){cursor=(y-210)/50;key(36);}
-        if(page==Options&&x>244&&x<1196&&y>=202&&y<666){cursor=(y-202)/58;setting(x<720?-1:1);}
+        if(page==Options&&x>244&&x<1196&&y>=202&&y<202+optionCount*optionStep){cursor=(y-202)/optionStep;setting(x<720?-1:1);}
         return;
     }
     if(mode==Paused){if(y>357&&y<463)key(35);return;}
@@ -105,13 +106,13 @@ void UI::draw(const Game& g,int width,int height){
                 center(1191,y+16,17,on?cream:muted,done?"ZALICZONO":g.job==i-1&&(i||g.story)?"AKTYWNA":i==8?"LOT":i>=6?"PIESZO":i==5?"AMFIBIA":i==4?"POŚCIG":"WYBIERZ",175);
             }
         }else{
-            const char* labels[]={"Poziom rywali","Wyrównywanie tempa rywali","Czułość kierownicy","Radio","Napisy","Wyciszenie","Licznik FPS","Synchronizacja pionowa"};
+            const char* labels[]={"Poziom rywali","Wyrównywanie tempa rywali","Czułość kierownicy","Radio","Napisy","Wyciszenie","Licznik FPS","Synchronizacja pionowa","Oszczędzanie energii (30 FPS)"};
             auto state=[](bool yes){return yes?"Wł.":"Wył.";};
             const char* values[]={g.level==0?"Spokojny":g.level==1?"Sportowy":"Ekspert",state(g.rubber),
-                g.sensitivity==0?"Niska":g.sensitivity==1?"Średnia":"Wysoka",stations[g.station],state(g.captions),state(g.mute),state(g.stats),state(g.sync)};
+                g.sensitivity==0?"Niska":g.sensitivity==1?"Średnia":"Wysoka",stations[g.station],state(g.captions),state(g.mute),state(g.stats),state(g.sync),state(g.eco)};
             for(int i=0;i<optionCount;i++){
-                int y=202+i*58;bool on=i==g.cursor;
-                panel(244,y,952,53,on?sea:slate);
+                int y=202+i*optionStep;bool on=i==g.cursor;
+                panel(244,y,952,optionStep-5,on?sea:slate);
                 text(274,y+13,22,on?ink:cream,labels[i]);
                 center(995,y+13,21,on?ink:sea,string("<     ")+values[i]+"     >",350);
             }
@@ -376,7 +377,7 @@ void UI::draw(const Game& g,int width,int height){
     }
     if(g.mode==Garage||g.mode==Paused||g.page!=Home)shiftY=-extraY;
     if(g.stats){
-        char b[100];snprintf(b,sizeof b,"%.0f FPS     %.1f ms     %s",g.fps,g.ms,g.sync?"SYNCH.":"BEZ LIMITU");
+        char b[100];snprintf(b,sizeof b,"%.0f FPS     %.1f ms     %s",g.fps,g.ms,g.eco?"ECO 30":g.sync?"SYNCH.":"VSYNC WYŁ.");
         float y=g.inside()?172.f:g.walking()&&g.mode==Race&&!g.intro()?130.f:33.f;
         card(1112,y,285,34,ink,.86,8);text(1124,y+7,17,sea,b,260);
     }

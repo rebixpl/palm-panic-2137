@@ -2,6 +2,7 @@
 #include "../src/geometry.hpp"
 #include "../src/ui.hpp"
 #include <d3d11.h>
+#include <dxgi1_5.h>
 #include <d3dcompiler.h>
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -52,6 +53,7 @@ struct Renderer {
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> ctx;
     ComPtr<IDXGISwapChain> swapChain;
+    UINT swapFlags=0;
     ComPtr<ID3D11DepthStencilState> write,read,off;
     ComPtr<ID3D11BlendState> blend;
     ComPtr<ID3D11RasterizerState> raster,biased;
@@ -174,6 +176,12 @@ struct Renderer {
         DXGI_SWAP_CHAIN_DESC sc{};
         sc.BufferDesc.Format=Display;sc.SampleDesc.Count=1;sc.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;
         sc.BufferCount=2;sc.OutputWindow=window;sc.Windowed=TRUE;sc.SwapEffect=DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        // Windowed flip presentation needs opt-in at creation, resize and Present.
+        ComPtr<IDXGIFactory5> dxgi;
+        BOOL tearing=FALSE;
+        if(window&&SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&dxgi)))&&
+           SUCCEEDED(dxgi->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING,&tearing,sizeof tearing))&&tearing)
+            sc.Flags=swapFlags=DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
         D3D_FEATURE_LEVEL level=D3D_FEATURE_LEVEL_11_0;
         auto create=[&](D3D_DRIVER_TYPE type){
             return D3D11CreateDeviceAndSwapChain(nullptr,type,nullptr,0,&level,1,D3D11_SDK_VERSION,
@@ -181,6 +189,10 @@ struct Renderer {
                 device.ReleaseAndGetAddressOf(),nullptr,ctx.ReleaseAndGetAddressOf());
         };
         bool software=!window||FAILED(create(D3D_DRIVER_TYPE_HARDWARE));
+        if(software&&swapFlags){
+            sc.Flags=swapFlags=0;
+            software=FAILED(create(D3D_DRIVER_TYPE_HARDWARE));
+        }
         if(software){
             check(create(D3D_DRIVER_TYPE_WARP),"Wymagany Direct3D 11");
             shadowSize=1024;
@@ -266,7 +278,7 @@ struct Renderer {
         w=width;h=height;
         ctx->ClearState();display={};
         if(swapChain){
-            check(swapChain->ResizeBuffers(0,w,h,DXGI_FORMAT_UNKNOWN,0),"Zmiana rozmiaru okna");
+            check(swapChain->ResizeBuffers(0,w,h,DXGI_FORMAT_UNKNOWN,swapFlags),"Zmiana rozmiaru okna");
             check(swapChain->GetBuffer(0,IID_PPV_ARGS(&display.texture)),"Bufor ekranu");
             check(device->CreateRenderTargetView(display.texture.Get(),nullptr,&display.color),"Ekran");
         }else display=target(w,h,Display);
@@ -419,7 +431,7 @@ struct Renderer {
             ctx->PSSetShaderResources(0,1,atlas.resource.GetAddressOf());
             ctx->OMSetBlendState(blend.Get(),nullptr,~0u);ctx->Draw(UINT(ui.verts.size()),0);
         }
-        if(swapChain)check(swapChain->Present(g.sync?1:0,0),"Wyświetlanie klatki");
+        if(swapChain)check(swapChain->Present(g.sync?1:0,!g.sync&&swapFlags?DXGI_PRESENT_ALLOW_TEARING:0),"Wyświetlanie klatki");
     }
     void capture(Game& g,string name,int width=960,int height=540){
         draw(g,width,height);
