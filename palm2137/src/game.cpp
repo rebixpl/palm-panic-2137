@@ -230,6 +230,7 @@ void Game::finish(bool success){
     if(won&&story)profile.stage=(map+1)%3;
     if(won&&job>=0)done|=1<<job;
     dirty=true;sound(won?Win:Crash);
+    if(astra())return;
     if(job>=4){radio=0;talk=-1;return;}
     if(chase())say(won?55:58,true);
     else if(!won)chatter({12,42,43},true);
@@ -270,6 +271,7 @@ void Game::tick(float dt){
         if(page==Home&&(held[38]||held[37]))orbit+=(held[37]-held[38])*dt;
         return;
     }
+    if(mode==Results&&astra())playChapterLines(dubEnd);
     if(mode!=Race)return;
     if(astra()){chapterTick(dt);return;}
     if(walking()){walk(dt);return;}

@@ -82,7 +82,11 @@ static void flightTest(Renderer& r){
         assert(dot3(g.foot-start,g.rightFoot())>.98f);
         g.held[2]=false;g.chapter(9);
     }
-    walkToGoal();g.key(14);assert(g.phase==3);r.capture(g,"seats");g.key(36);assert(g.phase==1);
+    walkToGoal();g.key(14);assert(g.phase==3);r.capture(g,"seats");
+    assert(g.dub==0);
+    g.audio.clear();
+    for(int i=0;i<1800&&g.phase==3;i++)g.tick(dt);
+    assert(g.phase==1&&g.dub==3);
     for(int i=0;i<1300;i++)g.tick(dt);
     assert(g.progress==0&&g.s<150); // missed the first ring, runway reset
     bool outside=false,cabin=false;
@@ -106,6 +110,10 @@ static void flightTest(Renderer& r){
         if(j==2)r.capture(g,"bakery");
         g.key(14);if(j<2)g.key(49);
     }
+    for(int i=0;i<4800;i++)g.tick(dt);
+    int expected=1;
+    for(int sound:g.audio)if(sound>=chapterAudio){assert(sound==chapterAudio+expected);expected++;}
+    assert(expected==int(size(chapterLines))&&!g.radio);
     assert(g.won&&g.ovens==3&&g.coins>=21&&(g.done&128));g.key(36);assert(g.mode==Garage);
     puts("PASS: Flight 2137, rings, console, portal, seals, succession and bakery");
 }

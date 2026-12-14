@@ -192,6 +192,14 @@ struct Game : Settings {
     int lap()const{return min(laps,1+int(s/road.length));}
     void say(int i,bool force=false);
     void note(string str){notice=std::move(str);toast=1.45f;}
+    int dub=-1,dubEnd=-1;
+    void playChapterLines(int end){
+        dubEnd=end;
+        if(!radio&&dub<dubEnd){
+            radio=chapterLines[++dub].duration;
+            sound(chapterAudio+dub);
+        }
+    }
     void sound(int i){audio.push_back(i);}
     void key(int k);void start(bool brief,bool landed=false);void tick(float dt);
     void garage(){mode=Garage;page=Home;radio=cool=0;talk=-1;sound(99);v=0;charge=0;}

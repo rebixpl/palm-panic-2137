@@ -5,7 +5,7 @@
 #include "engine.hpp"
 
 struct Sound {
-    AVAudioPlayer* clips[100]={};
+    AVAudioPlayer* clips[chapterAudio+size(chapterLines)]={};
     AVAudioEngine* motorEngine=nil;
     AVAudioSourceNode* motorSource=nil;
     shared_ptr<EngineControls> controls=make_shared<EngineControls>();
@@ -42,6 +42,11 @@ struct Sound {
     }
     Sound(){
         for(int i=0;i<int(size(speech));i++)load(i,[NSString stringWithFormat:@"%d",i]);
+        for(int i=0;i<int(size(chapterLines));i++){
+            load(chapterAudio+i,[NSString stringWithFormat:@"astra%d",i]);
+            if(fabs(clips[chapterAudio+i].duration-chapterLines[i].duration)>.35)
+                throw runtime_error("Dialogue duration mismatch");
+        }
         NSArray* names=@[@"loot",@"goose",@"turbo",@"bonk",@"beep",@"jet",@"win",@"radio"];
         for(int j=0;j<8;j++)load(Loot+j,names[j]);
         load(Reactor,@"reactor");load(Boom,@"boom");load(Alarm,@"alarm");
@@ -57,14 +62,16 @@ struct Sound {
             if(!paused){for(auto p:clips)[p pause];paused=true;}
             g.audio.clear();return;
         }
-        if(paused&&speaker>=0&&g.talk==speaker&&g.radio>0)[clips[speaker] play];
+        if(paused&&speaker>=0&&(g.talk==speaker||(g.astra()&&speaker==chapterAudio+g.dub))&&g.radio>0)[clips[speaker] play];
         paused=false;
         for(int i:g.audio){
-            if(i==99||i<int(size(speech))){
+            if(i==99||i<int(size(speech))||i>=chapterAudio){
                 if(speaker>=0)[clips[speaker] stop];
                 if(i==99)for(int j=Reactor;j<=Alarm;j++)[clips[j] stop];
                 speaker=-1;if(i==99)continue;
-                speaker=i;clips[Click].volume=.11;clips[Click].currentTime=0;[clips[Click] play];
+                speaker=i;
+                if(i>=chapterAudio){clips[i].currentTime=0;clips[i].volume=.99;[clips[i] play];continue;}
+                clips[Click].volume=.11;clips[Click].currentTime=0;[clips[Click] play];
             }
             auto a=clips[i];a.currentTime=0;a.volume=i==62?.34f:i==64?.48f:i==Files?.83f:i<int(size(speech))?.99f:i==Click?.14f:i==Win?.37f:i==Reactor?.089f:i==Boom?.36f:i==Alarm?.44f:.55f;[a play];
         }

@@ -30,7 +30,7 @@ W misjach pieszych WASD działa względem kamery. Przeciągnij myszą z wciśni�
 
 ### 09 · Lot 2137
 
-Z garażu wybierz **K → 09 → Enter → Enter** albo kontynuuj po misji 08. Ten fikcyjny rozdział ma polskie napisy. Modele samolotu, kokpitu, kabiny i dwóch głównych postaci można odtworzyć przez `make astra`.
+Z garażu wybierz **K → 09 → Enter → Enter** albo kontynuuj po misji 08. Ten fikcyjny rozdział ma 15 polskich kwestii z dubbingiem ElevenLabs i opcjonalnymi napisami. Enter pomija rozmowę pasażerów. Modele samolotu, kokpitu, kabiny i dwóch głównych postaci można odtworzyć przez `make astra`.
 
 1. Podejdź do oznaczonego wejścia i naciśnij **E**. **Enter** pomija rozmowę pasażerów. Po rozbiegu steruj wysokością przez **W/S**, przesuwaj się na boki przez **A/D**. **C** zmienia kamerę, **spacja** przyspiesza. Przeleć przez cztery pierścienie. Po pudle powtarzasz tylko dany odcinek.
 2. Podejdź do konsoli i naciśnij **E**. Odtwórz sekwencję klawiszami cyfr nad literami. Przejdź przez portal po prawej.

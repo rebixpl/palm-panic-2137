@@ -3,12 +3,14 @@
 
 void Game::chapter(int id){
     map=id;mode=Race;phase=progress=0;
-    s=v=x=air=pitch=input=sceneTime=toast=radio=count=0;
+    s=v=x=air=pitch=input=sceneTime=toast=count=0;
     viewHeading=id==9?atan2f(9.2f,4.f):0;
     viewTilt=gait=0;
     talk=-1;stride=0;walkAngle=PiF-viewHeading;foot=id==9?V{-13,0,-8}:V{0,0,7};
     ovens=1;stock=coins=0;bake=0;
-    sound(99);sound(id==9?Click:Reactor);
+    if(id==9){sound(99);dub=-1;radio=0;}
+    sound(id==9?Click:Reactor);
+    playChapterLines(id==9?0:id==10?8:11);
 }
 V Game::chapterGoal()const{
     if(map==9)return phase?rings[min(progress,3)]:V{-3.8,0,-12};
@@ -17,14 +19,14 @@ V Game::chapterGoal()const{
 }
 void Game::chapterKey(int k){
     if(map==9&&phase==3&&(k==36||k==76)){
-        phase=1;sceneTime=0;sound(Jet);return;
+        phase=1;sceneTime=0;sound(Jet);dub=2;radio=0;playChapterLines(6);return;
     }
     if(map==10&&phase==1){
         int n=k==18?1:k==19?2:k==20?3:k==26?7:0;
         if(!n)return;
         if(n!=code[progress]){progress=0;sound(Click);note("BŁĘDNY IMPULS   /   SPRÓBUJ OD NOWA");return;}
         sound(Loot);toast=0;
-        if(++progress==4){phase=2;sceneTime=0;sound(Reactor);}
+        if(++progress==4){phase=2;sceneTime=0;sound(Reactor);playChapterLines(10);}
         return;
     }
     if(map==11&&phase==2){
@@ -41,14 +43,15 @@ void Game::chapterKey(int k){
     if(k!=14||phase==2||(map==9&&phase))return;
     if(simd_distance(foot,chapterGoal())>1.95f){note("PODEJDŹ DO ZŁOTEGO OKRĘGU");return;}
     toast=0;sceneTime=0;sound(Loot);
-    if(map==9){phase=3;air=7.15f;}
-    else if(map==10){phase=1;sound(Files);}
-    else if(phase==0){if(++progress==3)phase=1;}
-    else {phase=2;sound(Win);}
+    if(map==9){phase=3;air=7.15f;playChapterLines(2);}
+    else if(map==10){phase=1;sound(Files);playChapterLines(9);}
+    else if(phase==0){if(++progress==3){phase=1;playChapterLines(12);}}
+    else {phase=2;sound(Win);playChapterLines(14);}
 }
 void Game::chapterTick(float dt){
     sceneTime+=dt;time+=dt;
-    if(map==9&&phase==3){if(sceneTime>=7.8f)chapterKey(36);return;}
+    playChapterLines(dubEnd);
+    if(map==9&&phase==3){if(!radio)chapterKey(36);return;}
     if(map==9&&phase==2){if(sceneTime>=5.2f)chapter(10);return;}
     if(map==10&&phase==1)return;
     if(map==11&&phase==2){
@@ -73,7 +76,7 @@ void Game::chapterTick(float dt){
                 note("POZA BRAMKĄ   /   POWTÓRKA ODCINKA");sound(Click);
             }else{
                 sound(Loot);
-                if(++progress==4){phase=2;sceneTime=0;sound(Boom);}
+                if(++progress==4){phase=2;sceneTime=0;sound(Boom);playChapterLines(7);}
             }
         }
         return;
@@ -94,12 +97,6 @@ void Game::chapterTick(float dt){
 void UI::chapter(const Game& g){
     constexpr int ink=0x091426;
     bool flight=g.map==9,lab=g.map==10;
-    auto sub=[&](string who,string line){
-        if(!g.captions)return;
-        panel(258,673,924,93,ink,.94);panel(258,673,5,93,mint);
-        bold(283,684,18,mint,who);text(283,715,24,white,line,865);
-    };
-    float t=g.sceneTime;
     if(g.mode==Results){
         panel(55,145,550,274,ink,.96);bold(84,173,21,gold,"WADOWICE 2137   /   EPILOG");
         bold(82,211,45,white,"Habemus biznes!",494);
@@ -111,8 +108,6 @@ void UI::chapter(const Game& g){
     if(flight&&g.phase==3){
         panel(0,0,1440,83,ink);panel(0,766,1440,55,ink);
         bold(60,29,21,mint,"VICE AIR    /    RZĄD 9    /    ENTER POMIŃ");
-        if(t<4)sub("OMAR   /   9A","Prosiłem o Porsche 911. Wypożyczalnia dała mi miejsce 9 i bramkę 11.");
-        else sub("SAMI   /   9B","Spójrz na skrzydło. Przynajmniej spojler masz w cenie.");
         return;
     }
     if(flight&&g.phase==1){
@@ -124,13 +119,7 @@ void UI::chapter(const Game& g){
         float dx=mark.x-g.x,dy=mark.y-g.air;
         text(64,569,20,mint,abs(dx)<6?"Kurs OK":string(dx>0?"W prawo   ":"W lewo   ")+to_string(int(abs(dx)))+" m");
         text(64,599,20,gold,abs(dy)<6?"Pułap OK":string(dy>0?"W górę   ":"W dół   ")+to_string(int(abs(dy)))+" m");
-        if(t<4)sub("SAMI","Startujemy! Powiedz, że nasz pilot już kiedyś latał.");
-        else if(t<8)sub("OMAR","Tak. Z klatki na klatkę. Rozwoził kebaby.");
-        else if(t<13)sub("OMAR","A pilot? On właśnie szuka sprzęgła.");
-        else if(t<18)sub("SAMI","Dwie wieże, jeden portal. Jak wjedziemy w chmurę, Sam naliczy abonament.");
-    }else if(flight&&g.phase==2){
-        sub("ASTRA 7","Błąd synchronizacji. Obie wieże zwinięto do jednego pliku ZIP.");return;
-    }else if(flight)sub("JANEK","W apce zaznaczyłeś XL. Większego już na lotnisku nie było.");
+    }else if(flight&&g.phase==2)return;
     else if(lab&&g.phase==1){
         goal="Skopiuj GPT Astra 7";controls="Naciśnij cyfry w kolejności od lewej";
         panel(425,481,590,158,ink,.96);center(720,499,21,mint,"OPENAI   /   MAGISTRALA CZASU",530);
@@ -139,16 +128,11 @@ void UI::chapter(const Game& g){
             panel(469+130*i,544,110,73,c,.17);
             center(524+130*i,552,43,c,to_string(Game::code[i]),100);
         }
-        sub("SAM ALTMAN","To nie PIN. To jedyna godzina, o której serwer ma wolny termin.");
     }else if(lab&&g.phase==2){
         goal="Wejdź w portal po prawej";
-        sub("GPT ASTRA 7","Kopia gotowa. Wybrany folder docelowy to Wadowice. Rok 2137.");
-    }else if(lab)sub("SAM ALTMAN","Witaj pod Vice City. Jakim cudem przeszedłeś przez mój ekran blokady?");
-    else if(g.phase==0)sub("JAN PAWEŁ II","Od stu lat co minutę wybija 21:37. Zdejmij trzy pieczęcie z dzwonów!");
-    else if(g.phase==1){
+    }else if(!flight&&!lab&&g.phase==1){
         goal="E    Przyjmij tiarę od Jana Pawła II";
-        sub("JAN PAWEŁ II","Cisza! Wreszcie. Teraz ty jesteś papieżem. Poprowadzisz też cukiernię?");
-    }else{
+    }else if(!flight&&!lab&&g.phase==2){
         goal="Papież   /   Uruchom 3 piece i uzbieraj 21 monet";
         controls="E    Sprzedaj partię     /     SPACJA    Dokup piec";
         panel(44,415,395,210,ink,.95);bold(65,433,24,gold,"KREMÓWKI    /    VICE CITY");
@@ -156,8 +140,6 @@ void UI::chapter(const Game& g){
         text(66,520,21,mint,"Gotowe   "+to_string(g.stock)+" / 12      Sztuka   2 monety");
         panel(66,557,340,7,0x39435f);panel(66,557,340*g.stock/12,7,mint);
         text(66,578,20,white,g.ovens<3?"Następny piec   "+to_string(g.ovens*4)+" monet":"Pełna moc produkcji");
-        if(t<4)sub("TY   /   NOWY PAPIEŻ","Jeszcze jak! Tylko czemu na fakturze jest napisane Ecstasy?");
-        else sub("JANEK","Bo te kremówki to ecstasy. A ja przez pół miasta wiozłem je w torbie termicznej.");
     }
     panel(42,36,534,107,ink,.94);panel(42,36,6,107,gold);
     bold(66,49,20,mint,flight?"09   /   VICE CITY    +    LOT 2137":lab?"09   /   BAZA ALTMANA    - 37":"09   /   WADOWICE    +    2137");

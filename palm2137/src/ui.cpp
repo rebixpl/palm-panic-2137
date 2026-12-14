@@ -318,6 +318,11 @@ void UI::draw(const Game& g,int width,int height){
     if(g.job>=4&&g.job<=6&&g.mode!=Garage){
         text(42,781,14,cream,"© OpenStreetMap contributors  /  openstreetmap.org/copyright",480);
     }
+    if(g.captions&&g.astra()&&(g.mode==Race||g.mode==Results)&&g.radio>0&&g.dub>=0){
+        auto& line=chapterLines[g.dub];
+        panel(258,673,924,93,0x091426,.94);panel(258,673,5,93,sea);
+        bold(283,684,18,sea,line.who);text(283,715,24,cream,line.line,865);
+    }
     if(g.captions&&g.radio>0&&g.talk>=0&&g.mode!=Paused){
         auto& l=speech[g.talk];
         vector<string> rows;string line,words=l.line;

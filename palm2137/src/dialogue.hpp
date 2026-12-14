@@ -70,3 +70,22 @@ inline constexpr Speech speech[] = {
     {"DJ HAWKING", "Zagiąłem czasoprzestrzeń, a i tak za parking wyszło osiemdziesiąt złotych.", 4.13f},
     {"JANEK", "Janek z tej strony. Pływaki rozłożone. Teraz oficjalnie jestem taksówką wodną.", 5.39f},
 };
+
+inline constexpr int chapterAudio=100;
+inline constexpr Speech chapterLines[] = {
+    {"JANEK", "W apce zaznaczyłeś XL. Większego już na lotnisku nie było.", 4.32f},
+    {"OMAR   /   9A", "Prosiłem o Porsche 911. Wypożyczalnia dała mi miejsce 9 i bramkę 11.", 6.18f},
+    {"SAMI   /   9B", "Spójrz na skrzydło. Przynajmniej spojler masz w cenie.", 3.72f},
+    {"SAMI", "Startujemy! Powiedz, że nasz pilot już kiedyś latał.", 3.57f},
+    {"OMAR", "Tak. Z klatki na klatkę. Rozwoził kebaby.", 2.92f},
+    {"OMAR", "A pilot? On właśnie szuka sprzęgła.", 2.61f},
+    {"SAMI", "Dwie wieże, jeden portal. Jak wjedziemy w chmurę, Sam naliczy abonament.", 5.94f},
+    {"ASTRA 7", "Błąd synchronizacji. Obie wieże zwinięto do jednego pliku ZIP.", 4.64f},
+    {"SAM ALTMAN", "Witaj pod Vice City. Jakim cudem przeszedłeś przez mój ekran blokady?", 4.28f},
+    {"SAM ALTMAN", "To nie PIN. To jedyna godzina, o której serwer ma wolny termin.", 4.82f},
+    {"GPT ASTRA 7", "Kopia gotowa. Wybrany folder docelowy to Wadowice. Rok 2137.", 6.86f},
+    {"JAN PAWEŁ II", "Od stu lat co minutę wybija 21:37. Zdejmij trzy pieczęcie z dzwonów!", 6.18f},
+    {"JAN PAWEŁ II", "Cisza! Wreszcie. Teraz ty jesteś papieżem. Poprowadzisz też cukiernię?", 4.93f},
+    {"TY   /   NOWY PAPIEŻ", "Jeszcze jak! Tylko czemu na fakturze jest napisane Ecstasy?", 4.04f},
+    {"JANEK", "Bo te kremówki to ecstasy. A ja przez pół miasta wiozłem je w torbie termicznej.", 5.01f},
+};
