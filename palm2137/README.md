@@ -2,6 +2,8 @@
 
 W białej Corolli Janka ktoś zostawił słońce. Odwieź je przez port, lotnisko i nocne miasto. Kacper oferuje nitro, a Iga potrafi załatwić osiem sekund immunitetu. Tylko nie pytaj, kto zapłaci za postój.
 
+[← Pobieranie i galeria](../README.md) · [Sterowanie](#wydane-paczki) · [Budowanie](#projekt)
+
 ## Lokalna wersja na macOS
 
 Uruchom przez `make run` w katalogu `palm2137`. Poniższe zmiany są w lokalnym wydaniu na Maca. Wcześniejsze paczki na GitHubie ich nie zawierają.
@@ -30,11 +32,17 @@ W misjach pieszych WASD działa względem kamery. Przeciągnij myszą z wciśni�
 
 ### 09 · Lot 2137
 
-Z garażu wybierz **K → 09 → Enter → Enter** albo kontynuuj po misji 08. Ten fikcyjny rozdział ma 17 polskich kwestii z dubbingiem ElevenLabs i opcjonalnymi napisami. Po wygranej w cukierni zobaczysz finałowy kurs przez Vice City. Enter pomija rozmowę pasażerów lub finał. Modele samolotu, kokpitu, kabiny i dwóch głównych postaci można odtworzyć przez `make astra`.
+Z garażu wybierz **K → 09 → Enter → Enter** albo kontynuuj po misji 08. Ten fikcyjny rozdział ma 17 polskich kwestii z dubbingiem ElevenLabs i opcjonalnymi napisami. Enter pomija rozmowę pasażerów lub finał. Modele samolotu, kokpitu, kabiny i dwóch głównych postaci można odtworzyć przez `make astra`.
 
 1. Podejdź do oznaczonego wejścia i naciśnij **E**. **Enter** pomija rozmowę pasażerów. Po rozbiegu steruj wysokością przez **W/S**, przesuwaj się na boki przez **A/D**. **C** przełącza widok między kokpitem a kamerą za samolotem. Przytrzymaj **B**, żeby spojrzeć na samolot z przodu. **Spacja** przyspiesza. Kieruj się w stronę rombu na ekranie. Gdy odchylenie od osi bramki spadnie poniżej 20 m, romb zmieni kolor ze złotego na miętowy. Przeleć przez cztery pierścienie. Po pudle powtarzasz tylko dany odcinek.
-2. Podejdź do konsoli i naciśnij **E**. Odtwórz sekwencję klawiszami cyfr nad literami. Przejdź przez portal po prawej.
-3. W Wadowicach zdejmij trzy pieczęcie klawiszem **E**, podejdź do tronu i przyjmij tiarę. W cukierni **E** sprzedaje partię, **spacja** dokupuje piec. Do wygranej potrzeba trzech pieców i 21 monet. Stan firmy dotyczy bieżącej rozgrywki.
+
+<details>
+<summary>Pomoc po locie · zawiera spoilery</summary>
+
+1. Podejdź do konsoli i naciśnij **E**. Odtwórz sekwencję klawiszami cyfr nad literami. Przejdź przez portal po prawej.
+2. W Wadowicach zdejmij trzy pieczęcie klawiszem **E**, podejdź do tronu i przyjmij tiarę. W cukierni **E** sprzedaje partię, **spacja** dokupuje piec. Do wygranej potrzeba trzech pieców i 21 monet. Stan firmy dotyczy bieżącej rozgrywki.
+
+</details>
 
 ## Wydane paczki
 
@@ -70,7 +78,7 @@ Zwykły wyścig ma dwa okrążenia i pięciu komputerowych przeciwników. W porc
 
 W garażu naciśnij K. Wybierz misję klawiszami W i S, zatwierdź Enterem, wybierz auto i naciśnij Enter, żeby otworzyć odprawę. Menu działa też z myszą. W trakcie jazdy możesz sprawdzić dziennik bez utraty postępów. Zamknij go klawiszem Esc i wróć na trasę klawiszem P.
 
-- **Papier na 21:37**. Muzeum otwiera wystawę „Jan Paweł II w obiektywie”. Zbierz trzy rolki przed 21:37, a potem dowieź je do mety. Na zebranie masz minutę od startu.
+- **Papier na 21:37**. Muzeum otwiera wystawę fotograficzną. Zbierz trzy rolki przed 21:37, a potem dowieź je do mety. Na zebranie masz minutę od startu.
 - **Próba podwozia**. Na lotnisku wyląduj po dwóch skokach z różowych ramp.
 - **Trzy krótkie**. Na Neonowej Mili zatrąb klawiszem H w odległości do 30 metrów od trzech różnych żółtych przystanków.
 - **George Droid**. Po napadzie na Bank Laguny wywieź łup na drugi koniec mostu. Mech ma trzy fazy pościgu. Zjedź z czerwonego pasa przed uderzeniem. Udany unik daje chwilowe przyspieszenie. Masz trzy punkty wytrzymałości i jedną ośmiosekundową osłonę pod E. Jeśli mech cię dogoni, pościg się kończy.
