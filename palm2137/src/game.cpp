@@ -79,7 +79,7 @@ void Game::start(bool brief){
         item=3;sound(Reactor);
     }
     if(mode==Brief)say(chase()?54:job>=0?36+job*2:map==0&&profile.car==1?16:map,true);
-    else sound(Beep);
+    else sound(CountdownBeep);
 }
 void Game::credit(){
     if(progress>=targets[job])return;
@@ -157,7 +157,7 @@ void Game::key(int k){
         else return;
         dirty=true;sound(Click);return;
     }
-    if(mode==Brief){if(ok||k==49){mode=Race;sound(Beep);}return;}
+    if(mode==Brief){if(ok||k==49){mode=Race;sound(CountdownBeep);}return;}
     if(k==15){
         if(mode==Results&&story&&won){profile.stage=map;dirty=true;}
         start(false);return;
@@ -236,7 +236,7 @@ void Game::tick(float dt){
     if(mode!=Race)return;
     if(count>0){
         int old=ceilf(count);count=max(0.f,count-dt);
-        if(int(ceilf(count))!=old)sound(count==0?Loot:Beep);
+        if(int(ceilf(count))!=old)sound(count==0?Loot:CountdownBeep);
         if(!count&&chase())sound(Boom);
         return;
     }

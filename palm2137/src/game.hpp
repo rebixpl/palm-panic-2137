@@ -127,4 +127,4 @@ struct Game : Settings {
     void honk(bool flock);
     void burst(int color,int amount);
 };
-enum FX{Loot=80,Honk,Turbo,Crash,Beep,Jet,Win,Click,Reactor,Boom,Alarm};
+enum FX{Loot=80,Honk,Turbo,Crash,CountdownBeep,Jet,Win,Click,Reactor,Boom,Alarm};
